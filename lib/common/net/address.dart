@@ -209,14 +209,9 @@ class Address {
     return "${host}repos/$reposOwner/$reposName/issues/$issueNumber/comments";
   }
 
-  ///编辑issue put
+  ///编辑 issue 正文 PATCH
   static editIssue(reposOwner, reposName, issueNumber) {
     return "${host}repos/$reposOwner/$reposName/issues/$issueNumber";
-  }
-
-  ///锁定issue put
-  static lockIssue(reposOwner, reposName, issueNumber) {
-    return "${host}repos/$reposOwner/$reposName/issues/$issueNumber/lock";
   }
 
   ///创建issue post
@@ -260,7 +255,7 @@ class Address {
   }
 
 
-  ///编辑评论 patch, delete
+  ///获取或编辑评论 GET / PATCH
   static editComment(reposOwner, reposName, commentId) {
     return "${host}repos/$reposOwner/$reposName/issues/comments/$commentId";
   }

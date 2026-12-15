@@ -6,7 +6,7 @@ import 'package:gsy_github_app_flutter/db/provider/issue/issue_detail_db_provide
 import 'package:gsy_github_app_flutter/db/provider/repos/repository_issue_db_provider.dart';
 import 'package:gsy_github_app_flutter/common/repositories/data_result.dart';
 import 'package:gsy_github_app_flutter/model/issue.dart';
-import 'package:gsy_github_app_flutter/model/issue_timeline_event.dart';
+import 'package:gsy_github_app_flutter/common/repositories/issue_timeline_pager.dart';
 import 'package:gsy_github_app_flutter/model/pull_request.dart';
 import 'package:gsy_github_app_flutter/model/pull_request_review_thread.dart';
 import 'package:gsy_github_app_flutter/model/pull_review_comment.dart';
@@ -334,48 +334,37 @@ class IssueRepository {
     return await next();
   }
 
-  /// issue的详请列表
-  static getIssueCommentRequest(userName, repository, number,
-      {page = 0, needDb = false}) async {
-    String? fullName =  "$userName/$repository";
-    IssueCommentDbProvider provider = IssueCommentDbProvider();
-
-    next() async {
-      String url = Address.getIssueComment(userName, repository, number) +
-          Address.getPageParams("?", page);
-      //full+json 会带上 reactions/author_association/body_html
-      var res = await httpManager.netFetch(
-          url,
+  /// 8.2.1：timeline 自带完整评论。按同一条时间线分页，避免两套页码错位。
+  static IssueTimelinePager issueTimeline(
+    String? owner,
+    String? repository,
+    String number,
+  ) {
+    final fullName = '$owner/$repository';
+    final cache = IssueCommentDbProvider();
+    return IssueTimelinePager(
+      readCache: () => cache.getData(fullName, number),
+      writeCache: (rows) async {
+        await cache.insert(fullName, number, json.encode(rows));
+      },
+      fetch: (page, {required commentsOnly}) async {
+        final endpoint = commentsOnly
+            ? Address.getIssueComment(owner, repository, number)
+            : Address.getIssueTimeline(owner, repository, number);
+        return httpManager.netFetch(
+          endpoint + Address.getPageParams("?", page),
           null,
-          {"Accept": 'application/vnd.github.VERSION.full+json'},
-          null);
-      if (res != null && res.result) {
-        List<Issue> list = [];
-        var data = res.data;
-        if (data == null || data.length == 0) {
-          return DataResult(null, false);
-        }
-        if (needDb) {
-          provider.insert(fullName, number, json.encode(res.data));
-        }
-        for (int i = 0; i < data.length; i++) {
-          list.add(Issue.fromJson(data[i]));
-        }
-        return DataResult(list, true);
-      } else {
-        return DataResult(null, false);
-      }
-    }
-
-    if (needDb) {
-      List<Issue>? list = await provider.getData(fullName, number);
-      if (list == null) {
-        return await next();
-      }
-      DataResult dataResult = DataResult(list, true, next: next);
-      return dataResult;
-    }
-    return await next();
+          {
+            'Accept': commentsOnly
+                ? 'application/vnd.github.VERSION.full+json'
+                : 'application/vnd.github.mockingbird-preview+json,application/vnd.github.squirrel-girl-preview+json,application/vnd.github.VERSION.full+json',
+          },
+          null,
+          // 由 pager 在确认无法降级时统一提示，避免成功回退时误报。
+          noTip: true,
+        );
+      },
+    );
   }
 
   /// 增加issue的回复
@@ -393,30 +382,24 @@ class IssueRepository {
     }
   }
 
-  /// 编辑issue
-  static editIssueRequest(userName, repository, number, issue) async {
-    String url = Address.editIssue(userName, repository, number);
-    var res = await httpManager.netFetch(
-        url,
-        issue,
-        {"Accept": 'application/vnd.github.VERSION.full+json'},
-        Options(method: 'PATCH'));
-    if (res != null && res.result) {
-      return DataResult(res.data, true);
-    } else {
-      return DataResult(null, false);
-    }
+  static Future<DataResult> editIssueRequest(userName, repository, number,
+      {required String body}) {
+    return _editBody(Address.editIssue(userName, repository, number), body);
   }
 
-  /// 锁定issue
-  static lockIssueRequest(userName, repository, number, locked) async {
-    String url = Address.lockIssue(userName, repository, number);
-    var res = await httpManager.netFetch(
+  static Future<DataResult> editCommentRequest(
+      userName, repository, int commentId,
+      {required String body}) {
+    return _editBody(Address.editComment(userName, repository, commentId), body);
+  }
+
+  // 8.2.1 只提交 Markdown 正文，避免通用 PATCH 参数重新开放 Issue 状态变更。
+  static Future<DataResult> _editBody(String url, String body) async {
+    final res = await httpManager.netFetch(
         url,
-        null,
+        {"body": body},
         {"Accept": 'application/vnd.github.VERSION.full+json'},
-        Options(method: locked ? "DELETE" : 'PUT'),
-        noTip: true);
+        Options(method: 'PATCH'));
     if (res != null && res.result) {
       return DataResult(res.data, true);
     } else {
@@ -432,34 +415,6 @@ class IssueRepository {
         issue,
         {"Accept": 'application/vnd.github.VERSION.full+json'},
         Options(method: 'POST'));
-    if (res != null && res.result) {
-      return DataResult(res.data, true);
-    } else {
-      return DataResult(null, false);
-    }
-  }
-
-  /// 编辑issue回复
-  static editCommentRequest(
-      userName, repository, number, commentId, comment) async {
-    String url = Address.editComment(userName, repository, commentId);
-    var res = await httpManager.netFetch(
-        url,
-        comment,
-        {"Accept": 'application/vnd.github.VERSION.full+json'},
-        Options(method: 'PATCH'));
-    if (res != null && res.result) {
-      return DataResult(res.data, true);
-    } else {
-      return DataResult(null, false);
-    }
-  }
-
-  /// 删除issue回复
-  static deleteCommentRequest(userName, repository, number, commentId) async {
-    String url = Address.editComment(userName, repository, commentId);
-    var res = await httpManager
-        .netFetch(url, null, null, Options(method: 'DELETE'), noTip: true);
     if (res != null && res.result) {
       return DataResult(res.data, true);
     } else {
@@ -495,40 +450,6 @@ class IssueRepository {
       return DataResult(Issue.fromJson(Map<String, dynamic>.from(res.data)), true);
     }
     return DataResult(null, false);
-  }
-
-  /// 拉取 issue timeline，含 labeled/assigned/milestoned/renamed/closed/reopened/
-  /// locked/unlocked/referenced/cross-referenced/commented 等事件
-  /// 注意：timeline 端点在 GitHub 早期需要 `mockingbird-preview` Accept，目前已 GA。
-  /// 我们在请求头里附加旧的 preview 值以兼容自建 GHE。
-  static getIssueTimelineRequest(userName, repository, number,
-      {page = 1}) async {
-    String url = Address.getIssueTimeline(userName, repository, number) +
-        Address.getPageParams("?", page);
-    var res = await httpManager.netFetch(
-        url,
-        null,
-        {
-          "Accept":
-              'application/vnd.github.mockingbird-preview+json,application/vnd.github.squirrel-girl-preview+json,application/vnd.github.VERSION.full+json'
-        },
-        null,
-        noTip: true);
-    if (res != null && res.result) {
-      final data = res.data;
-      if (data is! List || data.isEmpty) {
-        return DataResult(<IssueTimelineEvent>[], true);
-      }
-      final list = <IssueTimelineEvent>[];
-      for (final item in data) {
-        if (item is Map) {
-          list.add(IssueTimelineEvent.fromJson(
-              Map<String, dynamic>.from(item)));
-        }
-      }
-      return DataResult(list, true);
-    }
-    return DataResult(<IssueTimelineEvent>[], false);
   }
 
   /// 添加 issue reaction

@@ -203,10 +203,10 @@ class IssueItem extends StatelessWidget {
                     height: 30.0,
                     minTapTargetSize: null,
                     image: issueItemViewModel.actionUserPic,
-                    onPressed: () {
-                      NavigatorUtils.goPerson(
-                          context, issueItemViewModel.actionUser);
-                    }),
+                    onPressed: issueItemViewModel.actionUser == null
+                        ? null
+                        : () => NavigatorUtils.goPerson(
+                            context, issueItemViewModel.actionUser)),
                 Expanded(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -216,7 +216,8 @@ class IssueItem extends StatelessWidget {
                         children: <Widget>[
                           ///用户名
                           Flexible(
-                              child: Text(issueItemViewModel.actionUser!,
+                              child: Text(issueItemViewModel.actionUser ??
+                                  context.l10n.discussion_author_ghost,
                                   style: GSYConstant.smallTextBold,
                                   overflow: TextOverflow.ellipsis)),
                           const SizedBox(width: 6),
@@ -274,9 +275,11 @@ class IssueItemViewModel {
 
   new fromMap(Issue issueMap, {needTitle = true}) {
     String fullName = CommonUtils.getFullName(issueMap.repoUrl);
-    actionTime = CommonUtils.getNewsTimeStr(issueMap.createdAt!);
-    actionUser = issueMap.user!.login;
-    actionUserPic = issueMap.user!.avatar_url;
+    // 8.2.1：历史评论的作者可能已注销，缺失时间时保留默认占位。
+    final createdAt = issueMap.createdAt;
+    if (createdAt != null) actionTime = CommonUtils.getNewsTimeStr(createdAt);
+    actionUser = issueMap.user?.login;
+    actionUserPic = issueMap.user?.avatar_url;
     if (needTitle) {
       issueComment = "$fullName- ${issueMap.title!}";
       commentCount = issueMap.commentNum.toString();

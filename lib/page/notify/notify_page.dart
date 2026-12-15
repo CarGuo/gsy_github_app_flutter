@@ -4,6 +4,7 @@ import 'package:easy_refresh/easy_refresh.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/config/config.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
+import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/repositories/data_result.dart';
 import 'package:gsy_github_app_flutter/common/repositories/user_repository.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
@@ -23,7 +24,10 @@ import 'package:signals/signals_flutter.dart';
 /// Date: 2018-07-24
 
 class NotifyPage extends StatefulWidget {
-  const new({super.key});
+  const new({super.key, this.loadNotifications});
+
+  final Future<DataResult> Function(bool all, bool participating, int page)?
+      loadNotifications;
 
   @override
   _NotifyPageState createState() => _NotifyPageState();
@@ -37,17 +41,17 @@ class _NotifyPageState extends State<NotifyPage>
   final EasyRefreshController controller =
       EasyRefreshController(controlFinishLoad: true);
 
-  late Completer<bool> isLoading;
+  Completer<IndicatorResult>? _activeRequest;
 
   bool _hasMore = true;
 
   late var notifySignal = createListSignal<Model.Notification>([]);
   late var notifyIndexSignal = createSignal<int>(0);
-  late var signalPage = createSignal<int>(-1);
+  late var signalPage = createSignal<int>(0);
 
   /// 按仓库过滤 - 值为 `owner/name`（Repository.fullName），null 表示"所有仓库"。
   /// 只在客户端对已加载数据做筛选，不改数据请求 —— GitHub 官方 `GET /notifications`
-  /// 不支持 repo 查询参数。切换 tab / 强制刷新时保持不变，切页面重建时归位 null。
+  /// 不支持 repo 查询参数。刷新时保留，切换 tab 时归位 null。
   late var selectedRepoSignal = createSignal<String?>(null);
 
   /// 按 reason 过滤 - 值为 GitHub 原始 reason 字符串（如 "mention" / "review_requested"），
@@ -58,42 +62,84 @@ class _NotifyPageState extends State<NotifyPage>
   @override
   void initState() {
     super.initState();
-    createEffect(() async {
-      notifyIndexSignal.value;
-      signalPage.value;
-      loadData();
-    });
-    // 切 tab 时把"按仓库筛选"和"按原因筛选"都重置。
-    // 原因：新 tab 拉的数据集通常包含新的仓库/reason 子集，保留旧筛选值可能筛出空列表，
-    // 让用户以为"这个 tab 没数据"，反而更混乱。
+    // 首次请求由 EasyRefresh.refreshOnStart 触发。
+    var initial = true;
     createEffect(() {
       notifyIndexSignal.value;
+      if (initial) {
+        initial = false;
+        return;
+      }
+      // 8.2.1 切换分类立即清空旧数据，防止空响应或失败时仍展示上一分类。
+      notifySignal.value = [];
       selectedRepoSignal.value = null;
       selectedReasonSignal.value = null;
+      signalPage.value = 0;
+      _hasMore = true;
+      controller.finishLoad(IndicatorResult.none);
+      unawaited(requestRefresh());
     });
   }
 
-  loadData() async {
-    if (signalPage.value == -1) {
-      return;
+  @override
+  void dispose() {
+    _activeRequest?.complete(IndicatorResult.none);
+    _activeRequest = null;
+    controller.dispose();
+    super.dispose();
+  }
+
+  // 8.2.1 页码只记录已成功加载的进度。同值写入不会触发 Signals，
+  // 所以每次刷新都直接请求首页，分页失败则保留页码供下次重试。
+  Future<IndicatorResult> requestRefresh() => _loadPage(1);
+
+  Future<IndicatorResult> requestLoadMore() {
+    final active = _activeRequest;
+    if (active != null) return active.future;
+    if (!_hasMore) {
+      controller.finishLoad(IndicatorResult.noMore);
+      return Future.value(IndicatorResult.noMore);
     }
-    DataResult res = await _getDataLogic(signalPage.value);
-    if (res.result && res.data is List<Model.Notification>) {
-      var data = res.data as List<Model.Notification>;
-      _hasMore = data.length >= Config.PAGE_SIZE;
-      if (_hasMore) {
-        controller.finishLoad(IndicatorResult.success);
-      } else {
-        controller.finishLoad(IndicatorResult.noMore);
-      }
-      if (signalPage.value == 1) {
+    return _loadPage(signalPage.value + 1);
+  }
+
+  Future<IndicatorResult> _loadPage(int page) {
+    // 新刷新接管列表，立即结束旧回调。旧请求即使晚到也不能改写列表或页脚。
+    _activeRequest?.complete(IndicatorResult.none);
+    final request = _activeRequest = Completer<IndicatorResult>();
+    unawaited(_fetchPage(notifyIndexSignal.value, page, request));
+    return request.future;
+  }
+
+  Future<void> _fetchPage(
+    int index,
+    int page,
+    Completer<IndicatorResult> request,
+  ) async {
+    var result = IndicatorResult.fail;
+    try {
+      final load = widget.loadNotifications ?? UserRepository.getNotifyRequest;
+      final DataResult res = await load(index == 2, index == 1, page);
+      if (!mounted || request != _activeRequest) return;
+      final data = res.data;
+      if (!res.result || data is! List<Model.Notification>) return;
+      if (page == 1) {
         notifySignal.value = data;
       } else {
         notifySignal.addAll(data);
       }
-    }
-    if (!isLoading.isCompleted) {
-      isLoading.complete(true);
+      signalPage.value = page;
+      _hasMore = data.length >= Config.PAGE_SIZE;
+      result = IndicatorResult.success;
+    } catch (error) {
+      talker.warning('NotifyPage request failed (${error.runtimeType})');
+    } finally {
+      if (mounted && request == _activeRequest) {
+        _activeRequest = null;
+        final footer = _hasMore ? result : IndicatorResult.noMore;
+        controller.finishLoad(footer);
+        request.complete(page == 1 ? result : footer);
+      }
     }
   }
 
@@ -559,32 +605,12 @@ class _NotifyPageState extends State<NotifyPage>
     return '';
   }
 
-  _getDataLogic(int page) async {
-    return await UserRepository.getNotifyRequest(
-        notifyIndexSignal.value == 2, notifyIndexSignal.value == 1, page);
-  }
-
-  requestLoadMore() async {
-    if (!_hasMore) {
-      controller.finishLoad(IndicatorResult.noMore);
-      return;
+  void _forceRefresh() {
+    if (_activeRequest != null) {
+      unawaited(requestRefresh());
+    } else {
+      controller.callRefresh(force: true);
     }
-    isLoading = Completer<bool>();
-    signalPage.value++;
-    await isLoading.future;
-  }
-
-  requestRefresh() async {
-    isLoading = Completer<bool>();
-    _hasMore = true;
-    controller.finishLoad(IndicatorResult.none);
-    signalPage.value = 1;
-    await isLoading.future;
-  }
-
-  _forceRefresh() async {
-    signalPage.value = -1;
-    controller.callRefresh();
   }
 
   @override
@@ -639,6 +665,8 @@ class _NotifyPageState extends State<NotifyPage>
               header: const MaterialHeader(),
               footer: const BezierFooter(),
               refreshOnStart: true,
+              // 首页也可能已到末页，保留 _fetchPage 计算出的页脚状态。
+              resetAfterRefresh: false,
               onRefresh: requestRefresh,
               onLoad: requestLoadMore,
               child: Watch((_) {

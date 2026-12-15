@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_redux/flutter_redux.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/repositories/issue_repository.dart';
+import 'package:gsy_github_app_flutter/page/issue/issue_timeline_list_state.dart';
 import 'package:gsy_github_app_flutter/common/toast.dart';
 import 'package:gsy_github_app_flutter/model/issue.dart';
 import 'package:gsy_github_app_flutter/model/issue_timeline_event.dart';
@@ -14,10 +15,10 @@ import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
 import 'package:gsy_github_app_flutter/common/utils/navigator_utils.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_common_option_widget.dart';
-import 'package:gsy_github_app_flutter/widget/gsy_flex_button.dart';
 import 'package:gsy_github_app_flutter/widget/state/gsy_list_state.dart';
 import 'package:gsy_github_app_flutter/widget/pull/gsy_pull_load_widget.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_title_bar.dart';
+import 'package:gsy_github_app_flutter/page/issue/widget/issue_actions.dart';
 import 'package:gsy_github_app_flutter/page/issue/widget/issue_header_item.dart';
 import 'package:gsy_github_app_flutter/page/issue/widget/issue_item.dart';
 import 'package:gsy_github_app_flutter/page/issue/widget/issue_timeline_item.dart';
@@ -53,7 +54,8 @@ class IssueDetailPage extends StatefulWidget {
 class _IssueDetailPageState extends State<IssueDetailPage>
     with
         AutomaticKeepAliveClientMixin<IssueDetailPage>,
-        GSYListState<IssueDetailPage> {
+        GSYListState<IssueDetailPage>,
+        IssueTimelineListState<IssueDetailPage> {
   int selectIndex = 0;
 
   ///头部信息数据是否加载成功，成功了就可以显示底部状态
@@ -70,14 +72,11 @@ class _IssueDetailPageState extends State<IssueDetailPage>
   /// issue 的头部数据显示
   IssueHeaderViewModel issueHeaderViewModel = IssueHeaderViewModel();
 
-  ///控制编辑时issue的title
-  TextEditingController issueInfoTitleControl = TextEditingController();
-
-  ///控制编辑时issue的content
-  TextEditingController issueInfoValueControl = TextEditingController();
-
-  /// 第一页拉到的 timeline 事件（评论合并进 dataList，其它事件单独渲染）
-  List<IssueTimelineEvent> _timelineEvents = <IssueTimelineEvent>[];
+  late final _timeline = IssueRepository.issueTimeline(
+    widget.userName,
+    widget.reposName,
+    widget.issueNum,
+  );
 
   ///绘制item
   _renderEventItem(index) {
@@ -101,139 +100,24 @@ class _IssueDetailPageState extends State<IssueDetailPage>
       onReactionToggle: (content, isAdd) =>
           _onCommentReactionToggle(issue, content, isAdd),
       onPressed: () {
-        // P2 §2 dialog 分档：comment 长按操作面板 —— 编辑/删除/复制。
+        // P2 §2 dialog 分档：点击评论可复制，作者还可编辑。
         // 永远是 dialog；expanded 分档下 `useRootNavigator: false`（由
         // showAdaptiveGSYDialog 内部处理）让 dialog 只盖当前 issue detail
         // pane，不覆盖左列主页。
         NavigatorUtils.showAdaptiveGSYDialog(
-            context: context,
-            routeName: 'dialog-issue-comment-actions',
-            builder: (BuildContext context) {
-              return Center(
-                child: Container(
-                  decoration: BoxDecoration(
-                      borderRadius:
-                          const BorderRadius.all(Radius.circular(4.0)),
-                      color: GSYColors.white,
-                      border: Border.all(
-                          color: GSYColors.subTextColor, width: 0.3)),
-                  margin: const EdgeInsets.all(10.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      GSYFlexButton(
-                        color: GSYColors.white,
-                        textColor: GSYColors.primaryDarkValue,
-                        text: context.l10n.issue_edit_issue_edit_commit,
-                        onPress: () {
-                          _editCommit(issue.id.toString(), issue.body);
-                        },
-                      ),
-                      GSYFlexButton(
-                        color: GSYColors.white,
-                        text: context.l10n.issue_edit_issue_delete_commit,
-                        onPress: () {
-                          _deleteCommit(issue.id.toString());
-                        },
-                      ),
-                      GSYFlexButton(
-                        color: GSYColors.white,
-                        text: context.l10n.issue_edit_issue_copy_commit,
-                        onPress: () {
-                          CommonUtils.copy(issue.body, context);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            });
+          context: context,
+          routeName: 'dialog-issue-comment-actions',
+          builder: (dialogContext) => IssueCommentActions(
+            comment: issue,
+            onEdit: () {
+              Navigator.pop(dialogContext);
+              _editComment(issue);
+            },
+            onCopy: () => CommonUtils.copy(issue.body, dialogContext),
+          ),
+        );
       },
     );
-  }
-
-  ///获取页面数据
-  ///
-  /// 页面刷新时：先拉头部，再并行拉 timeline，再拉 comments，
-  /// 最终把 timeline（非 commented 类型）和 comments 按时间序合并展示。
-  ///
-  /// 注意：[GSYListState.handleRefresh] 会先消费当前 res，再看 res.next 追加一次，
-  /// 因此本地 db 命中分支返回的 res 和 res.next() 返回的网络分支 res 都要各自合并 timeline，
-  /// 否则会出现「本地 db 命中时能看到 timeline，网络 next() 覆盖时又消失」的一闪现象。
-  _getDataLogic() async {
-    if (page <= 1) {
-      _getHeaderInfo();
-      // 与 comments 并行拉取 timeline，仅第一页刷新
-      await _refreshTimeline();
-    }
-    final res = await IssueRepository.getIssueCommentRequest(
-        widget.userName, widget.reposName, widget.issueNum,
-        page: page, needDb: page <= 1);
-    if (page <= 1) {
-      _decorateWithTimeline(res);
-      _wrapNextWithTimeline(res);
-    }
-    return res;
-  }
-
-  /// 拉 timeline，缓存到 [_timelineEvents]，后续通过 [_decorateWithTimeline] 注入 dataList。
-  Future<void> _refreshTimeline() async {
-    try {
-      final res = await IssueRepository.getIssueTimelineRequest(
-          widget.userName, widget.reposName, widget.issueNum);
-      if (res.result && res.data is List<IssueTimelineEvent>) {
-        _timelineEvents = List<IssueTimelineEvent>.from(res.data);
-      } else {
-        _timelineEvents = <IssueTimelineEvent>[];
-      }
-    } catch (_) {
-      _timelineEvents = <IssueTimelineEvent>[];
-    }
-  }
-
-  /// 把非 commented 的 timeline 事件按时间序穿插到 comments 列表中。
-  ///
-  /// 说明：
-  /// - 评论仍以 [Issue] 形式承接（复用 comments 端点旧模型）。
-  /// - 事件以 [IssueTimelineEvent] 形式承接。
-  /// - _renderEventItem 通过 runtimeType 分发到不同 widget。
-  void _decorateWithTimeline(dynamic res) {
-    if (res == null || res.data is! List) return;
-    final rawList = res.data as List;
-    final comments = rawList.whereType<Issue>().toList();
-    if (comments.isEmpty && rawList.isNotEmpty) return; // 已合并过则跳过
-    final events = _timelineEvents.where((e) => e.event != 'commented');
-    final merged = <dynamic>[...comments, ...events];
-    merged.sort((a, b) {
-      final ta = _timeOf(a);
-      final tb = _timeOf(b);
-      if (ta == null && tb == null) return 0;
-      if (ta == null) return 1;
-      if (tb == null) return -1;
-      return ta.compareTo(tb);
-    });
-    // 直接改写 res.data，让 GSYListState.resolveRefreshResult 一次性 addAll
-    res.data = merged;
-  }
-
-  /// 包一层 res.next：让 handleRefresh 在追加网络分支时也合并 timeline，
-  /// 避免网络 res 覆盖掉已经合并好的 db res。
-  void _wrapNextWithTimeline(dynamic res) {
-    if (res == null) return;
-    final original = res.next;
-    if (original == null) return;
-    res.next = () async {
-      final resNext = await original();
-      _decorateWithTimeline(resNext);
-      return resNext;
-    };
-  }
-
-  DateTime? _timeOf(dynamic v) {
-    if (v is Issue) return v.createdAt;
-    if (v is IssueTimelineEvent) return v.createdAt;
-    return null;
   }
 
   ///获取头部数据
@@ -515,31 +399,29 @@ class _IssueDetailPageState extends State<IssueDetailPage>
     });
   }
 
-  ///编辑回复
-  _editCommit(id, content) {
-    Navigator.pop(context);
-    String? contentData = content;
-    issueInfoValueControl = TextEditingController(text: contentData);
-    //编译Issue Info
+  int? get _viewerId =>
+      StoreProvider.of<GSYState>(context, listen: false).state.userInfo?.id;
+
+  void _editComment(Issue comment) {
+    if (!canEditIssueComment(comment, _viewerId)) return;
+    String content = comment.body ?? '';
     CommonUtils.showEditDialog(
       context,
-      context.l10n.issue_edit_issue,
+      context.l10n.issue_edit_issue_edit_commit,
       null,
       (contentValue) {
-        contentData = contentValue;
+        content = contentValue;
       },
       () async {
-        if (contentData == null || contentData!.trim().isEmpty) {
+        if (!mounted || !canEditIssueComment(comment, _viewerId)) return;
+        if (content.trim().isEmpty) {
           showToast(context.l10n.issue_edit_issue_content_not_be_null);
           return;
         }
         final result = await CommonUtils.runWithLoading(context, () {
           return IssueRepository.editCommentRequest(
-              widget.userName,
-              widget.reposName,
-              widget.issueNum,
-              id,
-              {"body": contentData});
+              widget.userName, widget.reposName, comment.id!,
+              body: content);
         });
         if (result != null && result.result) {
           if (!mounted) return;
@@ -547,54 +429,32 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           Navigator.pop(context);
         }
       },
-      valueController: issueInfoValueControl,
+      valueController: TextEditingController(text: content),
       needTitle: false,
+      hintText: context.l10n.issue_edit_issue_content_tip,
     );
   }
 
-  ///删除回复
-  _deleteCommit(id) async {
-    Navigator.pop(context);
-    final result = await CommonUtils.runWithLoading(
-      context,
-      () => IssueRepository.deleteCommentRequest(
-          widget.userName, widget.reposName, widget.issueNum, id),
-    );
-    if (result != null && result.result) {
-      if (!mounted) return;
-      showRefreshLoading();
-    }
-  }
-
-  ///编译 issue
-  _editIssue() {
-    String? title = issueHeaderViewModel.issueComment;
+  void _editIssue() {
+    if (!canEditIssueBody(issueHeaderViewModel, _viewerId)) return;
     String content = issueHeaderViewModel.issueBodyMarkdown;
-    issueInfoTitleControl = TextEditingController(text: title);
-    issueInfoValueControl = TextEditingController(text: content);
-    //编译Issue Info
     CommonUtils.showEditDialog(
       context,
-      context.l10n.issue_edit_issue,
-      (titleValue) {
-        title = titleValue;
-      },
+      context.l10n.issue_edit,
+      null,
       (contentValue) {
         content = contentValue;
       },
       () async {
-        if (title == null || title!.trim().isEmpty) {
-          showToast(context.l10n.issue_edit_issue_title_not_be_null);
+        if (!mounted || !canEditIssueBody(issueHeaderViewModel, _viewerId)) {
           return;
         }
         // 2026-10 FPR-116: Issue bodies may be empty. Submit the original text
         // unchanged; comment/reply validation remains in their own edit paths.
         final result = await CommonUtils.runWithLoading(context, () {
           return IssueRepository.editIssueRequest(
-              widget.userName,
-              widget.reposName,
-              widget.issueNum,
-              {"title": title, "body": content});
+              widget.userName, widget.reposName, widget.issueNum,
+              body: content);
         });
         if (result != null && result.result) {
           if (!mounted) return;
@@ -602,17 +462,15 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           Navigator.pop(context);
         }
       },
-      titleController: issueInfoTitleControl,
-      valueController: issueInfoValueControl,
-      needTitle: true,
+      valueController: TextEditingController(text: content),
+      needTitle: false,
+      hintText: context.l10n.issue_edit_issue_content_tip,
     );
   }
 
   ///回复 issue
   _replyIssue() {
     //回复 Info
-    issueInfoTitleControl = TextEditingController(text: "");
-    issueInfoValueControl = TextEditingController(text: "");
     String? content = "";
     CommonUtils.showEditDialog(
       context,
@@ -638,104 +496,21 @@ class _IssueDetailPageState extends State<IssueDetailPage>
         }
       },
       needTitle: false,
-      titleController: issueInfoTitleControl,
-      valueController: issueInfoValueControl,
+      hintText: context.l10n.issue_edit_issue_content_tip,
     );
-  }
-
-  ///获取底部状态控件显示
-  _getBottomWidget() {
-    List<Widget> bottomWidget = (!headerStatus)
-        ? []
-        : <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () {
-                    _replyIssue();
-                  },
-                  child: Text(context.l10n.issue_reply,
-                      style: GSYConstant.smallText),
-                ),
-                Container(
-                    width: 0.3,
-                    height: 30.0,
-                    color: GSYColors.subLightTextColor),
-                TextButton(
-                  onPressed: () {
-                    _editIssue();
-                  },
-                  child: Text(context.l10n.issue_edit,
-                      style: GSYConstant.smallText),
-                ),
-                Container(
-                    width: 0.3,
-                    height: 30.0,
-                    color: GSYColors.subLightTextColor),
-                TextButton(
-                    onPressed: () async {
-                      final result = await CommonUtils.runWithLoading(
-                        context,
-                        () => IssueRepository.editIssueRequest(widget.userName,
-                            widget.reposName, widget.issueNum, {
-                          "state": (issueHeaderViewModel.state == "closed")
-                              ? 'open'
-                              : 'closed'
-                        }),
-                      );
-                      if (result != null && result.result) {
-                        if (!mounted) return;
-                        _getHeaderInfo();
-                      }
-                    },
-                    child: Text(
-                        (issueHeaderViewModel.state == 'closed')
-                            ? context.l10n.issue_open
-                            : context.l10n.issue_close,
-                        style: GSYConstant.smallText)),
-                Container(
-                    width: 0.3,
-                    height: 30.0,
-                    color: GSYColors.subLightTextColor),
-                TextButton(
-                    onPressed: () async {
-                      final result = await CommonUtils.runWithLoading(
-                        context,
-                        () => IssueRepository.lockIssueRequest(
-                            widget.userName,
-                            widget.reposName,
-                            widget.issueNum,
-                            issueHeaderViewModel.locked),
-                      );
-                      if (result != null && result.result) {
-                        if (!mounted) return;
-                        _getHeaderInfo();
-                      }
-                    },
-                    child: Text(
-                        issueHeaderViewModel.locked!
-                            ? context.l10n.issue_unlock
-                            : context.l10n.issue_lock,
-                        style: GSYConstant.smallText)),
-              ],
-            )
-          ];
-    return bottomWidget;
   }
 
   @override
   bool get wantKeepAlive => true;
 
   @override
-  requestRefresh() async {
-    return await _getDataLogic();
+  requestRefresh() {
+    _getHeaderInfo();
+    return _timeline.load(1);
   }
 
   @override
-  requestLoadMore() async {
-    return await _getDataLogic();
-  }
+  requestLoadMore() => _timeline.load(page);
 
   @override
   bool get isRefreshFirst => true;
@@ -770,7 +545,14 @@ class _IssueDetailPageState extends State<IssueDetailPage>
             otherList: otherOptions.isEmpty ? null : otherOptions,
           );
     return Scaffold(
-      persistentFooterButtons: _getBottomWidget(),
+      persistentFooterButtons: [
+        if (headerStatus)
+          IssueFooterActions(
+            issue: issueHeaderViewModel,
+            onReply: _replyIssue,
+            onEdit: _editIssue,
+          ),
+      ],
       appBar: AppBar(
         title: GSYTitleBar(
           widget.reposName,

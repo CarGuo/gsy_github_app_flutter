@@ -332,6 +332,7 @@ class IssueHeaderItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final authorBadge = _renderAuthorAssociation(context);
+    final author = issueHeaderViewModel.actionUser;
     return GSYCardItem(
       color: Theme.of(context).primaryColor,
       child: TextButton(
@@ -353,10 +354,9 @@ class IssueHeaderItem extends StatelessWidget {
                       height: 50.0,
                       image: issueHeaderViewModel.actionUserPic ??
                           GSYICons.DEFAULT_REMOTE_PIC,
-                      onPressed: () {
-                        NavigatorUtils.goPerson(
-                            context, issueHeaderViewModel.actionUser);
-                      }),
+                      onPressed: author == null
+                          ? null
+                          : () => NavigatorUtils.goPerson(context, author)),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -367,7 +367,7 @@ class IssueHeaderItem extends StatelessWidget {
                             ///名称
                             Flexible(
                                 child: Text(
-                              issueHeaderViewModel.actionUser!,
+                              author ?? context.l10n.discussion_author_ghost,
                               style: GSYConstant.normalTextWhite,
                               overflow: TextOverflow.ellipsis,
                             )),
@@ -409,7 +409,7 @@ class IssueHeaderItem extends StatelessWidget {
 
                             ///评论标题
                             child: Text(
-                              issueHeaderViewModel.issueComment!,
+                              issueHeaderViewModel.issueComment ?? '',
                               style: GSYConstant.smallTextWhite,
                             )),
                         const Padding(
@@ -457,10 +457,10 @@ class IssueHeaderItem extends StatelessWidget {
 class IssueHeaderViewModel {
   String actionTime = "---";
   String? actionUser = "---";
+  int? authorId;
   String? actionUserPic;
 
   String? closedBy = "";
-  bool? locked = false;
   String? issueComment = "---";
   String? issueDesHtml = "---";
 
@@ -490,11 +490,13 @@ class IssueHeaderViewModel {
   new();
 
   new fromMap(Issue issueMap) {
-    actionTime = CommonUtils.getNewsTimeStr(issueMap.createdAt!);
-    actionUser = issueMap.user!.login;
-    actionUserPic = issueMap.user!.avatar_url;
+    // 8.2.1：历史 Issue 也可能缺少作者或时间，仍应能阅读和回复。
+    final createdAt = issueMap.createdAt;
+    if (createdAt != null) actionTime = CommonUtils.getNewsTimeStr(createdAt);
+    authorId = issueMap.user?.id;
+    actionUser = issueMap.user?.login;
+    actionUserPic = issueMap.user?.avatar_url;
     closedBy = issueMap.closeBy != null ? issueMap.closeBy!.login : "";
-    locked = issueMap.locked;
     issueComment = issueMap.title;
     issueDesHtml =
         issueMap.bodyHtml ?? ((issueMap.body != null) ? issueMap.body : "");

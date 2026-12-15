@@ -1,190 +1,277 @@
+import 'package:flutter/widgets.dart';
+import 'package:gsy_github_app_flutter/common/event/http_error_event.dart';
+import 'package:gsy_github_app_flutter/common/event/index.dart';
+import 'package:gsy_github_app_flutter/common/net/result_data.dart';
+import 'package:gsy_github_app_flutter/page/issue/issue_timeline_list_state.dart';
+import 'package:gsy_github_app_flutter/page/issue/widget/issue_item.dart';
+import 'package:gsy_github_app_flutter/widget/state/gsy_list_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gsy_github_app_flutter/common/repositories/data_result.dart';
+import 'package:gsy_github_app_flutter/common/repositories/issue_timeline_pager.dart';
 import 'package:gsy_github_app_flutter/model/issue.dart';
 import 'package:gsy_github_app_flutter/model/issue_timeline_event.dart';
 
-///
-/// issue-timeline-flash 回归测试。
-///
-/// 背景：`IssueDetailPageState` 通过 `_decorateWithTimeline` + `_wrapNextWithTimeline`
-/// 把 timeline 事件穿插到 comments 列表中；`GSYListState.handleRefresh` 会两级消费
-/// （先 res.data，再 await res.next()），如果第二级没有再次合并 timeline，
-/// 网络分支会覆盖 db 分支的合并结果 —— 用户表现为 "一闪就没"。
-///
-/// 本文件把 `tool/dbg/replay_issue_timeline_flash.dart` 中的纯函数契约
-/// 沉淀为 CI 可执行的黑盒测试。若生产实现语义改动，需同步更新此契约。
-///
+Map<String, dynamic> comment(int id, int hour, {bool legacy = false}) => {
+  if (!legacy) 'event': 'commented',
+  'id': id,
+  'body': 'comment $id',
+  'body_html': '<p>comment $id</p>',
+  'created_at': DateTime.utc(2026, 7, 1, hour).toIso8601String(),
+  'user': {'id': 17, 'login': 'reader'},
+  'author_association': 'MEMBER',
+  'reactions': {'+1': 2, 'total_count': 2},
+};
 
-List<IssueTimelineEvent> _timelineEvents = <IssueTimelineEvent>[];
+Map<String, dynamic> event(String name, int? hour, {int? id}) => {
+  'event': name,
+  'id': ?id,
+  if (hour != null)
+    'created_at': DateTime.utc(2026, 7, 1, hour).toIso8601String(),
+};
 
-DateTime? _timeOf(dynamic v) {
-  if (v is Issue) return v.createdAt;
-  if (v is IssueTimelineEvent) return v.createdAt;
-  return null;
+class Fixture {
+  List<dynamic>? cache;
+  int failureCode = 503;
+  final requests = <(int, bool)>[];
+  final responses = <(int, bool), List<dynamic>>{};
+  late final pager = IssueTimelinePager(
+    readCache: () async => cache,
+    writeCache: (rows) async => cache = rows,
+    fetch: (page, {required commentsOnly}) async {
+      requests.add((page, commentsOnly));
+      final data = responses[(page, commentsOnly)];
+      return ResultData(data, data != null, data == null ? failureCode : 200);
+    },
+  );
 }
 
-void _decorateWithTimeline(dynamic res) {
-  if (res == null || res.data is! List) return;
-  final rawList = res.data as List;
-  final comments = rawList.whereType<Issue>().toList();
-  if (comments.isEmpty && rawList.isNotEmpty) return;
-  final events = _timelineEvents.where((e) => e.event != 'commented');
-  final merged = <dynamic>[...comments, ...events];
-  merged.sort((a, b) {
-    final ta = _timeOf(a);
-    final tb = _timeOf(b);
-    if (ta == null && tb == null) return 0;
-    if (ta == null) return 1;
-    if (tb == null) return -1;
-    return ta.compareTo(tb);
-  });
-  res.data = merged;
-}
-
-void _wrapNextWithTimeline(dynamic res) {
-  if (res == null) return;
-  final original = res.next;
-  if (original == null) return;
-  res.next = () async {
-    final resNext = await original();
-    _decorateWithTimeline(resNext);
-    return resNext;
-  };
-}
-
-Issue _mkIssue(int id, DateTime t) => Issue(
-      id, 1, 'title', 'open', false, 0, t, t, null, '', '',
-      null, null, null, null,
-    );
-
-IssueTimelineEvent _mkEvent(String event, DateTime? t) => IssueTimelineEvent(
-      id: DateTime.now().microsecondsSinceEpoch,
-      event: event,
-      createdAt: t,
-    );
-
-Future<List<dynamic>> _simulateHandleRefresh(DataResult res) async {
-  final dataList = <dynamic>[];
-  if (res.result == true && res.data is List) {
-    dataList
-      ..clear()
-      ..addAll(res.data as List);
-  }
-  if (res.next != null) {
-    final resNext = await res.next!();
-    if (resNext != null && resNext.result == true && resNext.data is List) {
-      dataList
-        ..clear()
-        ..addAll(resNext.data as List);
-    }
-  }
-  return dataList;
+List<Object> rows(DataResult response) {
+  expect(response.result, isTrue);
+  final list = response.data as List<Object>;
+  IssueTimelinePager.orderRows(list);
+  return list;
 }
 
 void main() {
-  setUp(() {
-    _timelineEvents = <IssueTimelineEvent>[];
+  test('首页服务错误提示一次，成功切回评论或空列表时不误报', () async {
+    final codes = <int?>[];
+    final subscription = eventBus.on<HttpErrorEvent>().listen(
+      (error) => codes.add(error.code),
+    );
+    addTearDown(subscription.cancel);
+    final f = Fixture();
+    expect((await f.pager.load(1)).result, isFalse);
+    f.failureCode = 404;
+    f.responses[(1, true)] = [];
+    expect(rows(await f.pager.load(1)), isEmpty);
+    f.responses[(1, false)] = [];
+    expect(rows(await f.pager.load(1)), isEmpty);
+    await Future<void>.delayed(Duration.zero);
+    expect(codes, [503]);
   });
 
-  group('issue-timeline-flash 合并契约', () {
-    test('case1: 合并 + wrapNext 后，两级消费仍保留 timeline events', () async {
-      final t0 = DateTime.utc(2026, 7, 1, 10);
-      final t1 = DateTime.utc(2026, 7, 1, 11);
-      final t2 = DateTime.utc(2026, 7, 1, 12);
-      final t3 = DateTime.utc(2026, 7, 1, 13);
-
-      _timelineEvents = [
-        _mkEvent('labeled', t1),
-        _mkEvent('closed', t3),
-      ];
-
-      final dbRes = DataResult(
-        <Issue>[_mkIssue(101, t0), _mkIssue(102, t2)],
-        true,
-        next: () async => DataResult(
-          <Issue>[
-            _mkIssue(101, t0),
-            _mkIssue(102, t2),
-            _mkIssue(103, t3.add(const Duration(hours: 1))),
-          ],
-          true,
-        ),
-      );
-
-      _decorateWithTimeline(dbRes);
-      _wrapNextWithTimeline(dbRes);
-
-      final finalList = await _simulateHandleRefresh(dbRes);
-
-      expect(finalList.length, 5, reason: '3 comments + 2 events');
-      expect(finalList.whereType<IssueTimelineEvent>().length, 2);
-      expect(finalList.whereType<Issue>().length, 3);
-
-      final times = finalList.map(_timeOf).toList();
-      for (var i = 1; i < times.length; i++) {
-        expect(times[i - 1]!.isAfter(times[i]!), isFalse,
-            reason: '时间序升序 (index $i)');
-      }
-      expect(finalList.whereType<IssueTimelineEvent>().first.event, 'labeled');
-      expect(finalList.whereType<IssueTimelineEvent>().last.event, 'closed');
-    });
-
-    test('case2: 未包装 next 时二次消费会清空 events（复现 bug）', () async {
-      final t0 = DateTime.utc(2026, 7, 1, 10);
-      final t1 = DateTime.utc(2026, 7, 1, 11);
-      final t2 = DateTime.utc(2026, 7, 1, 12);
-
-      _timelineEvents = [_mkEvent('labeled', t1)];
-
-      final dbRes = DataResult(
-        <Issue>[_mkIssue(101, t0), _mkIssue(102, t2)],
-        true,
-        next: () async => DataResult(
-          <Issue>[_mkIssue(101, t0), _mkIssue(102, t2)],
-          true,
-        ),
-      );
-
-      _decorateWithTimeline(dbRes);
-      // 故意不 wrap，模拟修复前逻辑
-      final finalList = await _simulateHandleRefresh(dbRes);
-      expect(finalList.whereType<IssueTimelineEvent>(), isEmpty,
-          reason: '未包装 next 时事件被覆盖');
-      expect(finalList.length, 2);
-    });
-
-    test('case3: 二次调用 decorate 幂等', () {
-      _timelineEvents = [_mkEvent('labeled', DateTime.utc(2026, 7, 1, 11))];
-      final res = DataResult(
-          <Issue>[_mkIssue(101, DateTime.utc(2026, 7, 1, 10))], true);
-
-      _decorateWithTimeline(res);
-      final lenAfterFirst = (res.data as List).length;
-      _decorateWithTimeline(res);
-      final lenAfterSecond = (res.data as List).length;
-
-      expect(lenAfterFirst, 2);
-      expect(lenAfterSecond, 2, reason: '合并后长度稳定');
-    });
-
-    test('case4: 边界 —— null createdAt 排最后 & res.data == null 不抛异常', () {
-      _timelineEvents = [
-        _mkEvent('closed', null),
-        _mkEvent('labeled', DateTime.utc(2026, 7, 1, 11)),
-      ];
-      final res =
-          DataResult(<Issue>[_mkIssue(101, DateTime.utc(2026, 7, 1, 10))], true);
-      _decorateWithTimeline(res);
-      final merged = res.data as List;
-      expect(merged.length, 3);
-      expect(_timeOf(merged.last), isNull);
-
-      final res2 = DataResult(null, true);
-      expect(() {
-        _decorateWithTimeline(res2);
-        _wrapNextWithTimeline(res2);
-      }, returnsNormally);
-      expect(res2.data, isNull);
-    });
+  test('缓存与网络两阶段都保留事件，评论不重复，网络替换旧首屏', () async {
+    final f = Fixture();
+    final initial = [
+      comment(101, 10),
+      comment(102, 12),
+      event('labeled', 11, id: 1),
+      event('closed', 13, id: 2),
+    ];
+    f.cache = initial;
+    f.responses[(1, false)] = [...initial, comment(103, 14)];
+    final cached = await f.pager.load(1);
+    expect(rows(cached).whereType<IssueTimelineEvent>(), hasLength(2));
+    expect(f.requests, isEmpty);
+    final result = rows(await cached.next!());
+    expect(result, hasLength(5));
+    expect(result.whereType<Issue>().map((c) => c.id), [101, 102, 103]);
+    expect(result.whereType<IssueTimelineEvent>().map((e) => e.event), [
+      'labeled',
+      'closed',
+    ]);
+    expect(
+      result.map(
+        (v) => v is Issue
+            ? v.createdAt!.hour
+            : (v as IssueTimelineEvent).createdAt!.hour,
+      ),
+      [10, 11, 12, 13, 14],
+    );
+    expect(f.cache, hasLength(5));
   });
+
+  test('8.2.0 旧缓存升级后可读，评论仍保留编辑和 reaction 所需字段', () async {
+    final f = Fixture()..cache = [comment(1, 1, legacy: true)];
+    final cached = await f.pager.load(1);
+    expect((rows(cached).single as Issue).body, 'comment 1');
+    f.responses[(1, false)] = [comment(1, 1), event('pinned', 2)];
+    final current = rows(await cached.next!());
+    final c = current.first as Issue;
+    expect(c.user?.id, 17);
+    expect(c.bodyHtml, '<p>comment 1</p>');
+    expect(c.authorAssociation, 'MEMBER');
+    expect(c.reactions?.totalCount, 2);
+    expect((current.last as IssueTimelineEvent).event, 'pinned');
+  });
+
+  test('多页按时间合并，重复合并幂等，保留同秒不同事件和无 ID 引用', () async {
+    final f = Fixture();
+    f.responses[(1, false)] = [
+      event('closed', null, id: 2),
+      comment(101, 10),
+      event('cross-referenced', 11),
+    ];
+    f.responses[(2, false)] = [
+      comment(101, 10),
+      event('pinned', 11, id: 101),
+      event('cross-referenced', 11),
+      comment(102, 13),
+    ];
+    final all = rows(await f.pager.load(1))
+      ..addAll(rows(await f.pager.load(2)));
+    IssueTimelinePager.orderRows(all);
+    expect(all, hasLength(6));
+    expect(all.whereType<Issue>().map((e) => e.id), [101, 102]);
+    expect(all.whereType<IssueTimelineEvent>().map((e) => e.event), [
+      'cross-referenced',
+      'pinned',
+      'cross-referenced',
+      'closed',
+    ]);
+    expect((all.last as IssueTimelineEvent).createdAt, isNull);
+    final ordered = all.toList();
+    IssueTimelinePager.orderRows(all);
+    expect(all, ordered);
+    expect(f.requests, [(1, false), (2, false)]);
+  });
+
+  test('没有评论也能显示事件，空页是成功结果，commit 无 event 也不会变成评论', () async {
+    final f = Fixture();
+    f.responses[(1, false)] = [
+      event('pinned', 2),
+      {'sha': 'abcdef1234', 'message': 'fix'},
+    ];
+    f.responses[(2, false)] = [];
+    final result = rows(await f.pager.load(1));
+    expect(result.whereType<IssueTimelineEvent>().map((e) => e.event), [
+      'pinned',
+      'committed',
+    ]);
+    expect(rows(await f.pager.load(2)), isEmpty);
+    expect(f.requests, [(1, false), (2, false)]);
+  });
+
+  test('仅首页失败可切回评论接口，本轮分页沿用该来源，刷新重试时间线', () async {
+    final f = Fixture();
+    f.failureCode = 404;
+    f.responses[(1, true)] = [comment(1, 1, legacy: true)];
+    f.responses[(2, true)] = [];
+    expect(rows(await f.pager.load(1)).single, isA<Issue>());
+    expect(rows(await f.pager.load(2)), isEmpty);
+    f.responses[(1, false)] = [];
+    final cached = await f.pager.load(1);
+    expect(rows(await cached.next!()), isEmpty);
+    expect(f.requests, [(1, false), (1, true), (2, true), (1, false)]);
+    expect(f.cache, isEmpty);
+  });
+
+  test('后续页失败不切换来源，不清缓存，不伪造空页', () async {
+    final f = Fixture();
+    f.responses[(1, false)] = [event('labeled', 2)];
+    await f.pager.load(1);
+    final failure = await f.pager.load(2);
+    expect(failure.result, isFalse);
+    expect(failure.data, isNull);
+    expect(f.requests, [(1, false), (2, false)]);
+    expect(f.cache, hasLength(1));
+  });
+
+  test('首屏服务异常保留混合缓存，不改用纯评论覆盖', () async {
+    final f = Fixture()..cache = [event('pinned', 1)];
+    final cached = await f.pager.load(1);
+    expect(rows(cached).single, isA<IssueTimelineEvent>());
+    final DataResult failure = await cached.next!();
+    expect(failure.result, isFalse);
+    expect(failure.code, 503);
+    expect(f.requests, [(1, false)]);
+    expect(f.cache!.single['event'], 'pinned');
+  });
+
+  test('缺少类型的事件不冒充评论，已注销的评论作者和缺失时间可安全展示', () async {
+    final f = Fixture();
+    f.responses[(1, false)] = [
+      <String, dynamic>{'id': 1},
+      <String, dynamic>{
+        'event': 'commented',
+        'id': 2,
+        'body': 'ok',
+        'user': null,
+      },
+    ];
+    final result = rows(await f.pager.load(1));
+    expect(result.first, isA<IssueTimelineEvent>());
+    final model = IssueItemViewModel.fromMap(
+      result.last as Issue,
+      needTitle: false,
+    );
+    expect(model.actionUser, isNull);
+    expect(model.actionTime, '---');
+    expect(model.issueComment, 'ok');
+  });
+
+  testWidgets('实际列表第 2 页失败后可原页重试，成功再推进，空页停止', (tester) async {
+    final f = Fixture();
+    f.responses[(1, false)] = List.generate(20, (i) => comment(i, i));
+    final key = GlobalKey<_ListState>();
+    await tester.pumpWidget(_List(key: key, pager: f.pager));
+    final state = key.currentState!;
+    await state.refresh();
+    expect(state.page, 1);
+    await state.onLoadMore();
+    expect(state.page, 1);
+    expect(state.pullLoadWidgetControl.needLoadMore.value, isTrue);
+    expect(state.dataList, hasLength(20));
+    f.responses[(2, false)] = [
+      comment(19, 19),
+      event('pinned', 2),
+      ...List.generate(18, (i) => comment(20 + i, 20 + i)),
+    ];
+    await state.onLoadMore();
+    expect(state.page, 2);
+    expect(state.dataList, hasLength(39));
+    expect((state.dataList[3] as IssueTimelineEvent).event, 'pinned');
+    expect(state.pullLoadWidgetControl.needLoadMore.value, isTrue);
+    f.responses[(3, false)] = [];
+    await state.onLoadMore();
+    expect(state.pullLoadWidgetControl.needLoadMore.value, isFalse);
+    await state.onLoadMore();
+    expect(f.requests, [(1, false), (2, false), (2, false), (3, false)]);
+  });
+}
+
+class _List extends StatefulWidget {
+  final IssueTimelinePager pager;
+  const new({super.key, required this.pager});
+  @override
+  State<_List> createState() => _ListState();
+}
+
+class _ListState extends State<_List>
+    with
+        AutomaticKeepAliveClientMixin<_List>,
+        GSYListState<_List>,
+        IssueTimelineListState<_List> {
+  @override
+  bool get isRefreshFirst => false;
+  Future<void> refresh() => handleRefresh();
+  @override
+  requestRefresh() => widget.pager.load(1);
+  @override
+  requestLoadMore() => widget.pager.load(page);
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return const SizedBox.shrink();
+  }
 }

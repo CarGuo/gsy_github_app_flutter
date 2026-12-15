@@ -3,7 +3,6 @@ import 'package:gsy_github_app_flutter/common/utils/code_utils.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:gsy_github_app_flutter/db/sql_provider.dart';
-import 'package:gsy_github_app_flutter/model/issue.dart';
 import 'package:sqflite/sqflite.dart';
 
 /// issue评论表
@@ -86,25 +85,11 @@ class IssueCommentDbProvider extends BaseDbProvider {
     return await db.insert(name, toMap(fullName, number, dataMapString));
   }
 
-  ///获取事件数据
-  Future<List<Issue>?> getData(String? fullName, String number) async {
-    Database db = await getDataBase();
-
-    var provider = await _getProvider(db, fullName, number);
-    if (provider != null) {
-      List<Issue> list = [];
-
-      ///使用 compute 的 Isolate 优化 json decode
-      List<dynamic> eventMap =
-          await compute(CodeUtils.decodeListResult, provider.data as String?);
-
-      if (eventMap.isNotEmpty) {
-        for (var item in eventMap) {
-          list.add(Issue.fromJson(item));
-        }
-      }
-      return list;
-    }
-    return null;
+  /// 8.2.1：保留首屏原始 JSON，兼容旧版纯评论和新版混合时间线。
+  Future<List<dynamic>?> getData(String? fullName, String number) async {
+    final db = await getDataBase();
+    final provider = await _getProvider(db, fullName, number);
+    if (provider == null) return null;
+    return compute(CodeUtils.decodeListResult, provider.data as String?);
   }
 }
