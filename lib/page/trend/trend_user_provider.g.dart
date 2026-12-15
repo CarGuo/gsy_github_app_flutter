@@ -130,7 +130,7 @@ final class SearchTrendUserRequestProvider
 }
 
 String _$searchTrendUserRequestHash() =>
-    r'c2d75a6b62f4a7111b7da60d4ba239da7fbe5406';
+    r'ad2afccdb87812c29169f77ade5b48ffe26b9ffd';
 
 final class SearchTrendUserRequestFamily extends $Family
     with

@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_adaptive_shell.dart';
 import 'package:gsy_github_app_flutter/model/common_list_datatype.dart';
@@ -441,7 +441,7 @@ class NavigatorUtils {
     // 统一包一层 pageContainer（禁字体缩放 + 抑制 overscroll），保持与旧签名
     // 语义一致。builder 每次被 route 触发都会重新执行，因此断点迁移重放时
     // 也会走这层容器。
-    WidgetBuilder wrapped = (ctx) => pageContainer(pageBuilder(ctx), ctx);
+    Widget wrapped(BuildContext ctx) => pageContainer(pageBuilder(ctx), ctx);
     // 把 entry 登记到 shell 记账栈，供 [GSYAdaptiveNavigation.migrateShellDetailStack]
     // 断点迁移时重放。**不论 push 到 root 还是 detail 都要记账**：
     // - compact 分档下 push 到 root，用户拉屏到 expanded 后需要迁到 detail；

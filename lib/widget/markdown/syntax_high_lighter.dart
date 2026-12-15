@@ -1,6 +1,6 @@
 import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:string_scanner/string_scanner.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SyntaxHighlighterStyle {
   new(

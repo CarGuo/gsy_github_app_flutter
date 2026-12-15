@@ -14,33 +14,25 @@
 
 ---
 
-## 〇、版本基底与工具链（2026-09-01 更新）
+## 〇、版本基底与工具链（2026-12-15 更新）
 
 这一节回答 "本仓库现在跑在什么组合上"。改动量大 / 硬约束多的升级都必须先在这里落一笔，
 否则后来的人不知道 "这个组合是刻意选的" 还是 "祖传遗留"。
 
 | 层 | 当前版本 | 约束来源 |
 |---|---|---|
-| Flutter SDK | **3.47.2 stable** | 仓库根 [`.fvmrc`](file:///Users/guoshuyu/workspace/flutter-work/gsy_github_app_flutter/.fvmrc) |
-| Dart SDK 下限 | **3.13.0** | [pubspec.yaml](file:///Users/guoshuyu/workspace/flutter-work/gsy_github_app_flutter/pubspec.yaml#L6-L7) `environment.sdk` |
-| iOS 最低部署 | **15.0** | Flutter 3.47 硬要求；Podfile / AppFrameworkInfo / project.pbxproj 已同步 |
-| iOS 依赖主路径 | **Swift Package Manager**（`enable-swift-package-manager: true`，pubspec 项目级） | Flutter 3.44+ 默认；CocoaPods registry 2026-12-02 变只读 |
-| iOS 生命周期 | **UIScene**（`Info.plist` 有 `UIApplicationSceneManifest` + [SceneDelegate.swift](file:///Users/guoshuyu/workspace/flutter-work/gsy_github_app_flutter/ios/Runner/SceneDelegate.swift)） | Apple 硬要求 |
-| Android Gradle Plugin | **9.0.1** | Google 官方，Flutter 3.47 兼容 |
-| Gradle | **9.1.0** | AGP 9.0.1 硬下限 |
-| Kotlin | **2.2.20** | Flutter 3.47 硬下限 |
-| Android `compileSdk` | **35** | AGP 9 最低 34；`fluttertoast:9.1.0` 已修好 |
+| Flutter SDK | **3.50.3 stable** | [`.fvmrc`](../../.fvmrc) 同步本地与 CI |
+| Dart SDK | **3.14.3** | [pubspec.yaml](../../pubspec.yaml) 下限为 3.14.0 |
+| iOS 最低部署 | **15.0** | [Runner](../../ios/Runner.xcodeproj/project.pbxproj) |
+| iOS 依赖与生命周期 | **Swift Package Manager、UIScene** | 仍保留 CocoaPods 集成 |
+| Android Gradle Plugin、Kotlin | **9.3.1、2.4.20** | [settings.gradle](../../android/settings.gradle) |
+| Gradle | **9.5.0** | [gradle-wrapper.properties](../../android/gradle/wrapper/gradle-wrapper.properties) |
+| Android `compileSdk` | **37** | 对齐 permission_handler_android 14 |
 
-**已知历史妥协项**（需要长期跟进消除）：
+**后续兼容工作**
 
-- [android/gradle.properties](file:///Users/guoshuyu/workspace/flutter-work/gsy_github_app_flutter/android/gradle.properties)
-  当前 `android.newDsl=false` + `android.builtInKotlin=false`——这是 Flutter Gradle
-  plugin 对 AGP 9 新 DSL 的官方 workaround，未来 Flutter tool 支持 new DSL 后可以撤回
-- iOS 端 5 个 Pod-only 插件（`connectivity_plus / device_info_plus / package_info_plus /
-  rive_common / sqflite`）等上游发 SPM 版本；deadline 2026-12-02，参见
-  [docs/03-runbooks/swiftpm-migration.md](file:///Users/guoshuyu/workspace/flutter-work/gsy_github_app_flutter/docs/03-runbooks/swiftpm-migration.md)
-- Dart 3.13 SDK 下限已抬升，但仓库代码尚未主动使用 3.13 才有的新语法/API；
-  这是 "打地基" 型改动，具体收益需要在后续 refactor 里显性化
+- Android 仍通过 `android.newDsl=false` 和 `android.builtInKotlin=false` 兼容旧插件。
+- Flutter 官方设计组件已迁到独立包。旧组件的兼容范围和移除条件见[本地构建说明](../03-runbooks/local-setup.md)。
 
 **本轮相关 commit**（master）：
 
@@ -178,17 +170,10 @@ CarSmallGuo received feed 里明确存在的 DiscussionEvent（07-05 03:29）在
 
 现状：`flutter analyze` = **No issues found**。
 
-### 2.4 CI flutter test 白名单已扩容，4 个红测试转绿
+### 2.4 CI 执行全量单元和组件测试
 
-GitHub Actions 已在 build job 里加 `flutter test` 一步（`Run unit / widget tests (whitelist)`）。
-
-**当前白名单**（全部跑绿）：
-
-- `test/utils/event_utils_test.dart`
-- `test/model/issue_timeline_event_test.dart`
-- `test/widget/markdown_html_transformer_test.dart`
-- `test/widget/issue_timeline_item_test.dart`（本轮加回，之前挂 4 个 reviewed body 用例）
-- `test/page/issue/issue_timeline_merge_test.dart`（issue-timeline-flash 回归契约）
+8.2.0 起，[CI](../../.github/workflows/ci.yml) 取消测试文件白名单，运行
+`flutter analyze` 和完整的 `flutter test`。标签构建通过后才发布对应的 APK。
 
 **已解决**：[_reviewBodyCard](file:///Users/guoshuyu/workspace/flutter-work/gsy_github_app_flutter/lib/page/issue/widget/issue_timeline_item.dart#L222-L265)
 从"`DecoratedBox` 直接 non-uniform border + borderRadius"改为
@@ -199,7 +184,8 @@ GitHub Actions 已在 build job 里加 `flutter test` 一步（`Run unit / widge
 
 ### 2.6 build_runner 环境级技术债（riverpod_generator 3.0.3）—— ✅ 2026-09-03 已收尾
 
-**收尾方式**：2026-09-02 起把 `flutter_riverpod / riverpod_annotation / riverpod_generator` 三者一起从 3.0.3 迁到 4.x（当前 [pubspec.yaml](file:///d:/workspace/project/gsy_github_app_flutter/pubspec.yaml#L112-L119) 已锁 `flutter_riverpod: 3.4.2 / riverpod_annotation: 4.0.6 / riverpod_generator: 4.0.8`）。`AnalyzerBuffer._upsertImport` 对 re-exported 类型的 URI 假设错误在 4.0.x 里已修，`dart run build_runner build --delete-conflicting-outputs` 现在能干净跑通 3 个 async provider 的 .g.dart 生成。
+2026-09-02 解决了 Riverpod 生成器解析 re-export 类型时的 URI 问题。
+当前版本组合见 [pubspec.yaml](../../pubspec.yaml)，重新生成命令为 `dart run build_runner build`。
 
 **下方"根因诊断（3.0.3 阶段）"章节保留为历史勘误**，供未来撞到类似 URI mismatch 的问题时对照。
 
@@ -258,7 +244,7 @@ GitHub Actions 已在 build job 里加 `flutter test` 一步（`Run unit / widge
 
 ### 2.7 CI Flutter 版本升级 3.41.6 → 3.44.1 → 3.47.2（本节保留为历史勘误）
 
-**当前基线（2026-09-03 复核）**：`.fvmrc` 与 [local-setup.md](file:///d:/workspace/project/gsy_github_app_flutter/docs/03-runbooks/local-setup.md#L5) 已经统一锁死 **Flutter 3.47.2 stable / Dart 3.13.x**，`.github/workflows/ci.yml` 读 `.fvmrc` 作为唯一版本契约源。本节下方的 3.41.6 → 3.44.1 迁移过程仅保留作为**历史勘误**，展示"本地 3.44.x / CI 3.41.6 SDK 漂移"这条 pattern 是如何被 `subosito/flutter-action@v2` + `flutter-version-file: .fvmrc` 一劳永逸掐掉的。**新读者不用再对着 3.44.1 这个数字调 CI**。
+**历史基线（2026-09-03 复核）**：`.fvmrc` 与 [local-setup.md](file:///d:/workspace/project/gsy_github_app_flutter/docs/03-runbooks/local-setup.md#L5) 已经统一锁死 **Flutter 3.47.2 stable / Dart 3.13.x**，`.github/workflows/ci.yml` 读 `.fvmrc` 作为唯一版本契约源。本节下方的 3.41.6 → 3.44.1 迁移过程仅保留作为**历史勘误**，展示"本地 3.44.x / CI 3.41.6 SDK 漂移"这条 pattern 是如何被 `subosito/flutter-action@v2` + `flutter-version-file: .fvmrc` 一劳永逸掐掉的。**新读者不用再对着 3.44.1 这个数字调 CI**。
 
 **背景**：CI 一直在 build 阶段挂，日志显示
 `lib/widget/pull/nested/nested_refresh.dart:526:15: Error: No named parameter with the name 'alignment'`。

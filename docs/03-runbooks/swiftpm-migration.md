@@ -4,7 +4,7 @@
 关键决策、验证锚点和已知缺口，方便未来任何 contributor（人或 agent）复核或推动下一步。
 
 - 最后一次操作时间：2026-09-01（下午：iOS Token Login + 主页 Dynamic 冒烟证据补齐；晚间：sqflite 2.4.3 + patrol ^4.7.0 升级后 pod-only 从 5 降到 4；深夜：Plus 三兄弟 + share_plus + fluttertoast + talker_flutter + path_provider 联合大扫除，pod-only 从 4 降到 1；**凌晨追加：`rive 0.13.13 → 0.14.11`（`rive_common` 被 `rive_native` 完全取代且 rive_native 原生 SPM）+ `path_provider_foundation 2.5.1 → 2.6.0`（FFI 化，从 SPM 名单退出但不再需要 pod），pod-only 从 1 降到 0，第三方插件 100% 走 SPM，`Podfile.lock` 只剩 Flutter framework**）
-- 操作时 Flutter 版本：3.48.0-0.3.pre master channel（Dart 3.14.0）——仅当轮实验用，仓库常态锁的是 stable 3.47.2（`.fvmrc`）；后续复核建议直接在 stable 上重跑一次 `flutter build ios --simulator --no-codesign`
+- 操作时 Flutter 版本：3.48.0-0.3.pre master channel（Dart 3.14.0）——仅当轮实验用，仓库常态锁的是 stable 3.50.3（`.fvmrc`）；后续复核建议直接在 stable 上重跑一次 `flutter build ios --simulator --no-codesign`
 - 官方参考：<https://docs.flutter.dev/packages-and-plugins/swift-package-manager/for-app-developers>
 
 ## 为什么现在必须做

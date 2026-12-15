@@ -3,8 +3,11 @@ import 'package:gsy_github_app_flutter/model/search_user_ql.dart';
 
 void main() {
   group('SearchUserQL.fromMap - 常规映射', () {
-    test('完整 payload 解析并取第一门语言', () {
+    // 2026-12-15 / Flutter 3.50.3：对齐 FPR-120 的首屏和分页查询，
+    // 主语言只能取自最高星标仓库的 primaryLanguage。
+    test('完整 payload 解析并取最高星标仓库的主语言', () {
       final u = SearchUserQL.fromMap({
+        '__typename': 'User',
         'followers': {'totalCount': 128},
         'name': 'CarGuo',
         'avatarUrl': 'https://avatars.githubusercontent.com/u/1',
@@ -13,12 +16,8 @@ void main() {
         'lang': {
           'nodes': [
             {
-              'languages': {
-                'nodes': [
-                  {'name': 'Dart'},
-                  {'name': 'Java'},
-                ],
-              },
+              'name': 'gsy_github_app_flutter',
+              'primaryLanguage': {'name': 'Dart'},
             },
           ],
         },
@@ -28,7 +27,7 @@ void main() {
       expect(u.avatarUrl, contains('avatars.githubusercontent.com'));
       expect(u.bio, 'GSY');
       expect(u.login, 'CarGuo');
-      expect(u.lang, 'Dart', reason: '只取 languages.nodes[0].name');
+      expect(u.lang, 'Dart', reason: '只取 lang.nodes[0].primaryLanguage.name');
     });
 
     test('fromMap 返回值静态类型必须是 SearchUserQL（防止倒退回 dynamic）', () {
@@ -65,23 +64,16 @@ void main() {
       expect(u.lang, isNull);
     });
 
-    test('lang.nodes[0].languages 缺失时 lang 保持 null', () {
-      final u = SearchUserQL.fromMap({
-        'lang': {
-          'nodes': [
-            {'other': 'x'},
-          ],
-        },
-      });
-      expect(u.lang, isNull);
-    });
-
-    test('languages.nodes 为空数组时 lang 保持 null', () {
+    test('primaryLanguage 缺失时不回退到语言组成列表的首项', () {
       final u = SearchUserQL.fromMap({
         'lang': {
           'nodes': [
             {
-              'languages': {'nodes': []},
+              'languages': {
+                'nodes': [
+                  {'name': 'Java'},
+                ],
+              },
             },
           ],
         },
@@ -89,16 +81,25 @@ void main() {
       expect(u.lang, isNull);
     });
 
-    test('守卫全过但最内层 name 缺失时 lang 保持 null', () {
+    test('primaryLanguage 为 null 时 lang 保持 null', () {
       final u = SearchUserQL.fromMap({
         'lang': {
           'nodes': [
             {
-              'languages': {
-                'nodes': [
-                  <String, dynamic>{},
-                ],
-              },
+              'primaryLanguage': null,
+            },
+          ],
+        },
+      });
+      expect(u.lang, isNull);
+    });
+
+    test('primaryLanguage.name 缺失时 lang 保持 null', () {
+      final u = SearchUserQL.fromMap({
+        'lang': {
+          'nodes': [
+            {
+              'primaryLanguage': <String, dynamic>{},
             },
           ],
         },

@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_responsive.dart';
@@ -680,7 +680,7 @@ class GSYShellDetailEntry {
 class _ShellDetailRouteObserver extends NavigatorObserver {
   final GSYAdaptiveNavigation _owner;
 
-  _ShellDetailRouteObserver(this._owner);
+  new(this._owner);
 
   @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {

@@ -1,6 +1,6 @@
 import 'dart:math' as Math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Draws an [ActionIcon] and [_ArcProgressPainter] that represent an active action.
 /// As the provided [Animation] progresses the ActionArc grows into a full

@@ -59,6 +59,9 @@ app.*.map.json
 
 # FVM Version Cache
 .fvm/
+
+# 本地测试和构建配置
+/.env
 env.local
 
 # 一次性 debug 截图/证据（脚本本身仍要进仓库，只忽略产物）

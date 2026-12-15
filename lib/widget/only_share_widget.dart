@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 ///往下共享环境配置
 class OnlyShareInstanceWidget<T> extends StatelessWidget {

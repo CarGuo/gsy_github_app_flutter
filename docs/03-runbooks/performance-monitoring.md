@@ -4,7 +4,7 @@
 
 ## 构建配置
 
-`main.dart` 与 `main_prod.dart` 都调用 `GsyPerformanceTelemetry.instance.start()`。默认未设置 `MONITOR_ENDPOINT`，不会读取 ingest 凭据、创建监控实例或向本地服务发送数据。线上由发布流水线设置 HTTPS OTLP logs 入口和独立的写入凭据。采用现有构建期 define 配置，不改 env 生成文件或 OAuth 配置。
+`main.dart` 与 `main_prod.dart` 共用 `bootstrap.dart`，由 `runGSYApp` 调用 `GsyPerformanceTelemetry.instance.start()`。默认未设置 `MONITOR_ENDPOINT`，不会读取 ingest 凭据、创建监控实例或向本地服务发送数据。线上由发布流水线设置 HTTPS OTLP logs 入口和独立的写入凭据。采用现有构建期 define 配置，不改 env 生成文件或 OAuth 配置。
 
 由本地/CI 私密配置提供 `env.local`（仓库已忽略；以下均为占位值）：
 
@@ -12,12 +12,12 @@
 {
   "MONITOR_ENDPOINT": "https://telemetry.example.com/v1/logs",
   "MONITOR_INGEST_TOKEN": "REPLACE_WITH_SCOPED_INGEST_TOKEN",
-  "MONITOR_FLUTTER_VERSION": "3.47.2"
+  "MONITOR_FLUTTER_VERSION": "3.50.3"
 }
 ```
 
 ```sh
-fvm flutter build apk --release --dart-define-from-file=env.local
+fvm flutter build apk --release -t lib/main_prod.dart --dart-define-from-file=env.local
 ```
 
 域名必须替换为实际部署入口。2026-10-23：中央配置在激活前校验鉴权策略，并通过 `HttpOtlpTransport(authorization: ...)` 的每次发送回调产生 `Authorization: Bearer <ingest token>`；SDK 使用独立 HTTP 客户端、校验证书且拒绝重定向。凭据只进入发送请求头，不进入监控身份、事件、spool 或日志。
@@ -75,7 +75,7 @@ fvm flutter build apk --profile --target-platform=android-arm64 \
   --dart-define=MONITOR_ENDPOINT=http://127.0.0.1:4318/v1/logs \
   --dart-define=MONITOR_ALLOW_INSECURE_LOOPBACK=true \
   --dart-define=MONITOR_RUN_ID=gsy-validation-20261023 \
-  --dart-define=MONITOR_FLUTTER_VERSION=3.47.2
+  --dart-define=MONITOR_FLUTTER_VERSION=3.50.3
 ```
 
 这条命令只构建，不安装或清数据；不读取正式 `env.local` 或添加 token。带 token 的验收必须使用 HTTPS。保留已有登录态的装机应先确认应用 ID、签名相同且 versionCode 不降级，再显式执行 `adb install -r`；失败立即停止，禁止通过卸载、清数据或 Flutter 自动重装重试。启动已安装应用后使用 `flutter attach`，不走普通 `flutter run/install/drive` 安装或卸载流程。Android 需要先设置对应端口的 `adb reverse`；真机的 `127.0.0.1` 不代表开发电脑。性能与完整链路验收使用真机 profile；模拟器数据不得混入性能结论。

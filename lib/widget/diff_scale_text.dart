@@ -1,6 +1,6 @@
 import 'dart:math' as Math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DiffScaleText extends StatefulWidget {
   final String? text;

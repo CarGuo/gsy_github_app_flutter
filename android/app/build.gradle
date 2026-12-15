@@ -22,7 +22,8 @@ android {
 
     namespace "com.shuyu.gsygithub.gsygithubappflutter"
 
-    compileSdkVersion 36
+    // 8.2.0：permission_handler_android 14 要求 API 37，Flutter 3.50.3 默认仍为 36。
+    compileSdk = 37
 
     sourceSets {
         main.java.srcDirs += 'src/main/kotlin'
@@ -37,12 +38,17 @@ android {
         applicationId "com.shuyu.gsygithub.gsygithubappflutter"
         minSdkVersion flutter.minSdkVersion
         targetSdkVersion 35
-        // 2026-08-04 / #943：发布私有仓库访问修复，tag 8.1.1。
-        versionCode 72
-        versionName "8.1.1"
+        // 8.2.0 起与 pubspec.yaml 共用版本，避免 APK 和 GitHub 更新检查读到不同版本。
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        ndk {
-            abiFilters 'arm64-v8a'
+        // 8.2.0：仅在明确指定 arm64 时覆盖 Flutter 预填的 ABI。
+        // 防止发布包混入其他架构的插件库，同时保留其他开发设备的默认 ABI。
+        if (project.findProperty('target-platform') == 'android-arm64') {
+            ndk {
+                abiFilters.clear()
+                abiFilters 'arm64-v8a'
+            }
         }
     }
 
@@ -94,9 +100,6 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = '17'
-    }
 
 
     configurations.all {
@@ -107,6 +110,12 @@ android {
             ///这玩意导致的 Failed to transform appcompat-resources-1.7.0.aar  Cannot invoke "String.length()" because "<parameter1>" is null 居然要升级 AGP 8.6.1  才能适配，有毒
             //force "androidx.appcompat:appcompat:1.6.1"
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

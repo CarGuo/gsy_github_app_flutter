@@ -2,7 +2,7 @@
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
@@ -122,26 +122,27 @@ class GSYMarkdownWidget extends StatelessWidget {
       this.scroll = true,
       this.style = DARK_WHITE});
 
-  _getCommonSheet(BuildContext context, Color codeBackground) {
-    MarkdownStyleSheet markdownStyleSheet =
-        MarkdownStyleSheet.fromTheme(Theme.of(context));
-    return markdownStyleSheet
-        .copyWith(
-            codeblockDecoration: BoxDecoration(
-                borderRadius: const BorderRadius.all(Radius.circular(4.0)),
-                color: codeBackground,
-                border: Border.all(color: GSYColors.subTextColor, width: 0.3)))
-        .copyWith(
-            blockquoteDecoration: BoxDecoration(
-                borderRadius: const BorderRadius.all(Radius.circular(4.0)),
-                color: GSYColors.subTextColor,
-                border: Border.all(color: GSYColors.subTextColor, width: 0.3)),
-            blockquote: GSYConstant.smallTextWhite);
+  // 8.2.0：flutter_markdown_plus 会合并自身的主题默认值。这里只传覆盖项，
+  // 避免把 material_ui 的 ThemeData 交给仍使用 SDK ThemeData 的插件。
+  MarkdownStyleSheet _getCommonSheet() {
+    return MarkdownStyleSheet(
+      codeblockPadding: const EdgeInsets.all(8),
+      codeblockDecoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(4.0)),
+        color: const Color.fromRGBO(40, 44, 52, 1.00),
+        border: Border.all(color: GSYColors.subTextColor, width: 0.3),
+      ),
+      blockquoteDecoration: BoxDecoration(
+        borderRadius: const BorderRadius.all(Radius.circular(4.0)),
+        color: GSYColors.subTextColor,
+        border: Border.all(color: GSYColors.subTextColor, width: 0.3),
+      ),
+      blockquote: GSYConstant.smallTextWhite,
+    );
   }
 
-  _getStyleSheetDark(BuildContext context) {
-    return _getCommonSheet(context, const Color.fromRGBO(40, 44, 52, 1.00))
-        .copyWith(
+  _getStyleSheetDark() {
+    return _getCommonSheet().copyWith(
       p: GSYConstant.smallTextWhite,
       h1: GSYConstant.largeLargeTextWhite,
       h2: GSYConstant.largeTextWhiteBold,
@@ -155,9 +156,8 @@ class GSYMarkdownWidget extends StatelessWidget {
     );
   }
 
-  _getStyleSheetWhite(BuildContext context) {
-    return _getCommonSheet(context, const Color.fromRGBO(40, 44, 52, 1.00))
-        .copyWith(
+  _getStyleSheetWhite() {
+    return _getCommonSheet().copyWith(
       p: GSYConstant.smallText,
       h1: GSYConstant.largeLargeText,
       h2: GSYConstant.largeTextBold,
@@ -170,9 +170,8 @@ class GSYMarkdownWidget extends StatelessWidget {
     );
   }
 
-  _getStyleSheetTheme(BuildContext context) {
-    return _getCommonSheet(context, const Color.fromRGBO(40, 44, 52, 1.00))
-        .copyWith(
+  _getStyleSheetTheme() {
+    return _getCommonSheet().copyWith(
       p: GSYConstant.smallTextWhite,
       h1: GSYConstant.largeLargeTextWhite,
       h2: GSYConstant.largeTextWhiteBold,
@@ -199,14 +198,14 @@ class GSYMarkdownWidget extends StatelessWidget {
     return background;
   }
 
-  _getStyle(BuildContext context) {
-    var styleSheet = _getStyleSheetWhite(context);
+  _getStyle() {
+    var styleSheet = _getStyleSheetWhite();
     switch (style) {
       case DARK_LIGHT:
-        styleSheet = _getStyleSheetDark(context);
+        styleSheet = _getStyleSheetDark();
         break;
       case DARK_THEME:
-        styleSheet = _getStyleSheetTheme(context);
+        styleSheet = _getStyleSheetTheme();
         break;
     }
     return styleSheet;
@@ -331,7 +330,7 @@ class GSYMarkdownWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final styleSheet = _getStyle(context);
+    final styleSheet = _getStyle();
     final syntaxHighlighter = GSYHighlighter();
     return Container(
       color: _getBackgroundColor(context),

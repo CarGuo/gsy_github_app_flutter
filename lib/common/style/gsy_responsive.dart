@@ -1,6 +1,6 @@
 import 'dart:ui' show DisplayFeature, DisplayFeatureType;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 响应式布局断点（对齐 Material 3 Window Size Classes）。
 ///

@@ -13,6 +13,9 @@ on:
       - '**/*.png'
       - '**/*.jpg'
 
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build
@@ -29,8 +32,8 @@ jobs:
           large-packages: true
           docker-images: true
           swap-storage: true
-      - uses: actions/checkout@v2
-      - uses: actions/setup-java@v2
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
           java-version: 21
@@ -40,98 +43,61 @@ jobs:
           flutter-version-file: .fvmrc
           cache: true
       - name: Create config file
+        env:
+          CLIENT_ID: ${{ secrets.CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.CLIENT_SECRET }}
         run: |
-          echo 'class NetConfig { static const CLIENT_ID = "${{ secrets.CLIENT_ID }}"; static const CLIENT_SECRET = "${{ secrets.CLIENT_SECRET }}";}' > lib/common/config/ignoreConfig.dart
+          if [[ "$GITHUB_REF" == refs/tags/* && ( -z "$CLIENT_ID" || -z "$CLIENT_SECRET" ) ]]; then
+            echo "::error::Missing OAuth configuration"
+            exit 1
+          fi
+          printf 'class NetConfig { static const CLIENT_ID = "%s"; static const CLIENT_SECRET = "%s"; }\n' \
+            "$CLIENT_ID" "$CLIENT_SECRET" > lib/common/config/ignoreConfig.dart
       - run: flutter pub get
-      # 白名单跑当前已稳定的测试文件。issue_timeline_item_test.dart 的 4 个
-      # reviewed body 用例（曾撞 non-uniform border + borderRadius 断言）已随
-      # _reviewBodyCard 改为 Stack + Positioned 色带方案而绿掉，纳入白名单。
-      - name: Run unit / widget tests (whitelist)
-        run: >-
-          flutter test
-          test/utils/event_utils_test.dart
-          test/model/issue_timeline_event_test.dart
-          test/widget/markdown_html_transformer_test.dart
-          test/widget/issue_timeline_item_test.dart
-          test/page/issue/issue_timeline_merge_test.dart
-          test/page/dynamic/dynamic_bloc_test.dart
-      - run: flutter build apk --release --target-platform=android-arm64 --no-shrink
-
-  apk:
-    name: Generate APK
-    if: startsWith(github.ref, 'refs/tags/')
-    runs-on: ubuntu-latest
-    steps:
-      - name: Free Disk Space
-        uses: jlumbroso/free-disk-space@main
-        with:
-          tool-cache: false
-          android: false
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
-      - name: Checkout
-        uses: actions/checkout@v2
-      - name: Setup JDK
-        uses: actions/setup-java@v2
-        with:
-          distribution: 'zulu'
-          java-version: 21
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version-file: .fvmrc
-          cache: true
-      - name: Create config file
+      - name: Check release version
+        if: startsWith(github.ref, 'refs/tags/')
         run: |
-          echo 'class NetConfig { static const CLIENT_ID = "${{ secrets.CLIENT_ID }}"; static const CLIENT_SECRET = "${{ secrets.CLIENT_SECRET }}";}' > lib/common/config/ignoreConfig.dart
-      - run: flutter pub get
-      - run: flutter build apk --release --target-platform=android-arm64 --no-shrink
+          version=$(awk '/^version:/ {print $2}' pubspec.yaml)
+          test "${version%+*}" = "$GITHUB_REF_NAME"
+      - run: flutter analyze --no-pub
+      - run: flutter test --no-pub
+      # 8.2.0：让 Flutter 按 release 重建插件注册表，排除仅供测试的 Patrol。
+      - run: flutter build apk --release --target-platform=android-arm64 -t lib/main_prod.dart
+      - name: Verify arm64 release
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          abis=$(unzip -Z1 "$apk" | awk -F/ '$1 == "lib" && $3 ~ /\.so$/ {print $2}' | sort -u)
+          test "$abis" = arm64-v8a
+          unzip -tq "$apk" lib/arm64-v8a/libapp.so lib/arm64-v8a/libflutter.so
+      # 8.2.0 起只发布通过上述测试的同一次构建，避免标签另起任务抢先发布。
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v6
         with:
           name: apk
-          path: build/app/outputs/apk/release/app-release.apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
   release:
     name: Release APK
-    needs: apk
+    needs: build
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - name: Free Disk Space
-        uses: jlumbroso/free-disk-space@main
+      # gh --notes-from-tag 需要本地附注标签及仓库的 remote。
+      - uses: actions/checkout@v6
         with:
-          tool-cache: false
-          android: false
-          dotnet: true
-          haskell: true
-          large-packages: true
-          docker-images: true
-          swap-storage: true
-      - name: Download APK from build
-        uses: actions/download-artifact@v4
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v7
         with:
           name: apk
-      - name: Display structure of downloaded files
-        run: ls -R
-
-      - name: Create Release
-        id: create_release
-        uses: actions/create-release@v1.1.4
+      - name: Publish release with APK
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: ${{ github.ref }}
-          release_name: ${{ github.ref }}
-      - name: Upload Release APK
-        id: upload_release_asset
-        uses: actions/upload-release-asset@v1.0.1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          upload_url: ${{ steps.create_release.outputs.upload_url }}
-          asset_path: ./app-release.apk
-          asset_name: app-release.apk
-          asset_content_type: application/zip
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" app-release.apk \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-from-tag

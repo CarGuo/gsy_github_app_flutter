@@ -15,7 +15,7 @@
 
 ## 构建与复现
 
-使用 `.fvmrc` 指定的 Flutter 3.47.2。不要混用 PATH 上其他 SDK 的 Gradle 配置、
+使用 `.fvmrc` 指定的 Flutter 3.50.3。不要混用 PATH 上其他 SDK 的 Gradle 配置、
 package config 或生成的插件注册文件。迁移移除了 Flare 依赖；2026-09-14 的 iOS
 启动修复另移除旧 test_api / matcher override，并由 pub 生成配套锁文件。
 版本与故障说明见 [本地环境搭建](local-setup.md)。

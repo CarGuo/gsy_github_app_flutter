@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:graphql/client.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
@@ -238,7 +238,8 @@ class DiscussionListPageState extends State<DiscussionListPage>
   /// 外部（父页 [RepositoryDetailPage]）通过 [GlobalKey] 触发的"新建 discussion"
   /// 入口。逻辑与原本内部 FAB 的 `onPressed` 完全一致——只是把访问方式从
   /// "自持 FAB" 改成 "父页 FAB 分派"，以解决两个 FAB 视觉重叠。
-  Future<void> startCreateDiscussion() => _startCreateDiscussion(context);
+  // 8.2.0：异步操作统一使用此 State 的 context，挂载检查和实际访问保持一致。
+  Future<void> startCreateDiscussion() => _startCreateDiscussion();
 
   /// 触发"新建 discussion"完整流程：
   ///
@@ -256,7 +257,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
   /// 权限说明：见 [AGENTS.md](file:///d:/workspace/project/gsy_github_app_flutter/AGENTS.md#L193-L215)
   /// §允许 / 禁止的写操作清单——本入口对应"用户对**有权限**仓库发 discussion"
   /// 这一产品能力；AI/开发者做冒烟时禁止指向 `CarGuo/*` 主仓。
-  Future<void> _startCreateDiscussion(BuildContext context) async {
+  Future<void> _startCreateDiscussion() async {
     final provider = context.read<ReposDetailProvider>();
     // 仓库若未启用 discussion（理论上被 tab 层拦住，但同 build 里的兜底一致再判一次）
     if (provider.repository?.hasDiscussionsEnabled == false) {
@@ -264,7 +265,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
       return;
     }
 
-    final categories = await _ensureCategoriesLoaded(context);
+    final categories = await _ensureCategoriesLoaded();
     if (categories == null) {
       // _ensureCategoriesLoaded 内部已经 toast + talker.warning 过，这里静默返回
       return;
@@ -279,7 +280,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
     if (!mounted) return;
     final Map<String, dynamic>? chosen =
         await _showCategoryPicker(context, categories);
-    if (chosen == null) return; // 用户取消
+    if (!mounted || chosen == null) return; // 用户取消
     final categoryId = chosen['id'] as String?;
     final categoryName = chosen['name'] as String?;
     final repositoryId = _repositoryNodeId;
@@ -291,7 +292,6 @@ class DiscussionListPageState extends State<DiscussionListPage>
       return;
     }
 
-    if (!mounted) return;
     // 复用 issue 的 dialog；hintText 走 discussion 语义
     String title = '';
     String body = '';
@@ -307,7 +307,6 @@ class DiscussionListPageState extends State<DiscussionListPage>
       (v) => title = v,
       (v) => body = v,
       () => _submitCreateDiscussion(
-        context,
         repositoryId: repositoryId,
         categoryId: categoryId,
         title: title,
@@ -324,8 +323,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
   /// 为空——任意一个都视为不可创建，toast 提示 + `talker.warning`，返回 null。
   /// 与 [_fetchPage] 一样只走 [talker.warning]（非 error），避免污染 error 面板；
   /// 但 message 里带上足够上下文（owner/repo/exception）便于 reviewer 复核。
-  Future<List<Map<String, dynamic>>?> _ensureCategoriesLoaded(
-      BuildContext context) async {
+  Future<List<Map<String, dynamic>>?> _ensureCategoriesLoaded() async {
     if (_categories != null && _repositoryNodeId != null) {
       return _categories;
     }
@@ -453,13 +451,13 @@ class DiscussionListPageState extends State<DiscussionListPage>
   /// - 成功：先 pop loading + pop dialog，再触发 [showRefreshLoading] 让列表从
   ///   服务器重拉，保持排序一致
   /// - 失败：只 pop loading（保留 dialog 让用户改文案 retry），toast 报错
-  Future<void> _submitCreateDiscussion(
-    BuildContext context, {
+  Future<void> _submitCreateDiscussion({
     required String repositoryId,
     required String categoryId,
     required String title,
     required String body,
   }) async {
+    if (!mounted) return;
     final owner = context.read<ReposDetailProvider>().userName;
     final repo = context.read<ReposDetailProvider>().reposName;
     if (title.trim().isEmpty) {

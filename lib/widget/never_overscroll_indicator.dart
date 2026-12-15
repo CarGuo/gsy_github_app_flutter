@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 ///去除ScrollView的Material效果
 class NeverOverScrollIndicator extends StatelessWidget {

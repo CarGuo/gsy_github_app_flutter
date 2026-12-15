@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_redux/flutter_redux.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,6 +11,7 @@ import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
 import 'package:gsy_github_app_flutter/common/net/code.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_adaptive_shell.dart';
+import 'package:gsy_github_app_flutter/common/style/legacy_material_bridge.dart';
 import 'package:gsy_github_app_flutter/common/telemetry/performance_telemetry.dart';
 import 'package:gsy_github_app_flutter/common/toast.dart';
 import 'package:gsy_github_app_flutter/model/user.dart';
@@ -131,6 +132,7 @@ class _FlutterReduxAppState extends State<FlutterReduxApp>
             child: StoreBuilder<GSYState>(builder: (context, store) {
               Widget app = MaterialApp(
                   navigatorKey: navKey,
+                  builder: buildLegacyMaterialBridge,
 
                   ///多语言实现代理
                   localizationsDelegates:

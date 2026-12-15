@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:rive/rive.dart' as rive;
 
 /// 2026-09-13: Replace the retired Flare runtime with the migrated vector asset.

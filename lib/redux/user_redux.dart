@@ -63,6 +63,6 @@ Stream<dynamic> userInfoEpic(
       // to UpdateUserAction actions
       .whereType<FetchUserAction>()
       // Don't start  until the 10ms
-      .debounce(((_) => TimerStream(true, const Duration(milliseconds: 10))))
+      .debounceTime(const Duration(milliseconds: 10))
       .switchMap((action) => loadUserInfo());
 }
