@@ -312,7 +312,7 @@ class _GSYEventGroupItemState extends State<GSYEventGroupItem>
                 Text(
                   // 2026-10-21：单条和分组共用展示模型的日期规则，避免分组
                   // 绕过 EventViewModel 后对合法的缺日期事件触发空值断言。
-                  vm.actionTime,
+                  vm.actionTime(context.l10n),
                   style: GSYConstant.smallSubText,
                 ),
               ],

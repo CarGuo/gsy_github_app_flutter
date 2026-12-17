@@ -14,9 +14,10 @@ void main() {
   patrolTest('guest startup reaches login and opens OAuth webview', ($) async {
     await _pumpApp($, preferences: _guestPreferences());
 
-    await $('Login').waitUntilVisible(timeout: _routeTimeout);
-    expect($('Username'), findsOneWidget);
-    expect($('Password'), findsOneWidget);
+    await $('Sign in via browser').waitUntilVisible(timeout: _routeTimeout);
+    expect(find.textContaining('Continue with Google'), findsOneWidget);
+    expect($('Token Login'), findsOneWidget);
+    expect($('Paste your Personal Access Token'), findsOneWidget);
 
     await $('OAuth').tap();
     await $('OAuth').waitUntilVisible(timeout: _routeTimeout);
@@ -29,9 +30,9 @@ void main() {
       await _pumpApp($, preferences: _signedInPreferences());
 
       await $('GSYGithubApp').waitUntilVisible(timeout: _routeTimeout);
-      await $('Dynamic').waitUntilVisible(timeout: _routeTimeout);
-      await $('Trend').tap();
-      await $('Dynamic').tap();
+      await $('Feed').waitUntilVisible(timeout: _routeTimeout);
+      await $('Trending').tap();
+      await $('Feed').tap();
 
       await $(Icons.menu).tap();
       await $('patrol-regression').waitUntilVisible(timeout: _routeTimeout);
@@ -48,7 +49,7 @@ void main() {
 
       await $('Grey').tap();
       await $('Logout').tap();
-      await $('Login').waitUntilVisible(timeout: _routeTimeout);
+      await $('Token Login').waitUntilVisible(timeout: _routeTimeout);
     },
     timeout: _testTimeout,
   );

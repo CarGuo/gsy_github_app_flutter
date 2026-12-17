@@ -106,7 +106,7 @@ void main() {
     );
     expect(model.issueComment, 'old issue');
     expect(model.actionUser, isNull);
-    expect(model.actionTime, '---');
+    expect(model.actionTime(lookupAppLocalizations(const Locale('en'))), '---');
     expect(canEditIssueBody(model, 17), isFalse);
   });
 }

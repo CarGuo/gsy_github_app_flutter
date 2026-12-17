@@ -908,11 +908,11 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
   }
 
   /// createdAt (ISO8601) → 相对时间字符串；解析失败返回空串
-  static String _formatCreatedAt(String? raw) {
+  String _formatCreatedAt(String? raw) {
     if (raw == null || raw.isEmpty) return '';
     final dt = DateTime.tryParse(raw);
     if (dt == null) return '';
-    return CommonUtils.getNewsTimeStr(dt.toLocal());
+    return CommonUtils.getNewsTimeStr(dt.toLocal(), context.l10n);
   }
 
   /// 判定 author 是否是 GitHub Bot（`__typename == 'Bot'`）。

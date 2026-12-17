@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
-import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
 import 'package:gsy_github_app_flutter/model/event.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_event_group_item.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_event_item.dart';
@@ -65,12 +64,6 @@ Widget _list(GSYPullLoadWidgetControl control) => MaterialApp(
 );
 
 void main() {
-  setUp(() {
-    final previous = CommonUtils.curLocale;
-    CommonUtils.curLocale = const Locale('en');
-    addTearDown(() => CommonUtils.curLocale = previous);
-  });
-
   testWidgets(
     'missing dates keep single-row semantics when groups split and merge',
     (tester) async {

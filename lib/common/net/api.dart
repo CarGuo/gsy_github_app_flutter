@@ -109,9 +109,7 @@ class HttpManager {
   }
 
   ///清除授权
-  clearAuthorization() {
-    _tokenInterceptors.clearAuthorization();
-  }
+  Future<void> clearAuthorization() => _tokenInterceptors.clearAuthorization();
 
   ///获取授权token
   getAuthorization() async {

@@ -73,6 +73,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get oauth_text => '安全登陆';
 
   @override
+  String get oauth_browser => '使用浏览器登录';
+
+  @override
+  String get oauth_google_hint =>
+      '如果 GitHub 显示“使用 Google 继续”，可选择该选项。未显示时，请使用其他 GitHub 登录方式。';
+
+  @override
+  String get oauth_browser_failed => '无法打开登录页，请检查浏览器后重试。';
+
+  @override
+  String get oauth_callback_failed => '无法验证 GitHub 登录结果，请重试。';
+
+  @override
   String get login_out => '退出登录';
 
   @override
@@ -204,6 +217,29 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get load_more_text => '正在加载更多';
+
+  @override
+  String get time_just_now => '刚刚';
+
+  @override
+  String time_seconds_ago(int count) {
+    return '$count 秒前';
+  }
+
+  @override
+  String time_minutes_ago(int count) {
+    return '$count 分钟前';
+  }
+
+  @override
+  String time_hours_ago(int count) {
+    return '$count 小时前';
+  }
+
+  @override
+  String time_days_ago(int count) {
+    return '$count 天前';
+  }
 
   @override
   String get home_dynamic => '动态';

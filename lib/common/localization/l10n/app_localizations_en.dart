@@ -73,6 +73,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get oauth_text => 'OAuth';
 
   @override
+  String get oauth_browser => 'Sign in via browser';
+
+  @override
+  String get oauth_google_hint =>
+      'On GitHub, choose “Continue with Google” if available. Otherwise, use another GitHub sign-in method.';
+
+  @override
+  String get oauth_browser_failed =>
+      'Could not open the sign-in page. Check your browser and try again.';
+
+  @override
+  String get oauth_callback_failed =>
+      'GitHub sign-in could not be verified. Please try again.';
+
+  @override
   String get login_out => 'Logout';
 
   @override
@@ -212,13 +227,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get load_more_text => 'Loading';
 
   @override
-  String get home_dynamic => 'Dynamic';
+  String get time_just_now => 'right now';
 
   @override
-  String get home_trend => 'Trend';
+  String time_seconds_ago(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seconds ago',
+      one: '$count second ago',
+    );
+    return '$_temp0';
+  }
 
   @override
-  String get home_my => 'My';
+  String time_minutes_ago(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes ago',
+      one: '$count minute ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String time_hours_ago(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours ago',
+      one: '$count hour ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String time_days_ago(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days ago',
+      one: '$count day ago',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get home_dynamic => 'Feed';
+
+  @override
+  String get home_trend => 'Trending';
+
+  @override
+  String get home_my => 'Profile';
 
   @override
   String get trend_user_title => 'China User Trend';
@@ -239,25 +301,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get trend_all_languages => 'All languages';
 
   @override
-  String get user_tab_repos => 'Repository';
+  String get user_tab_repos => 'Repos';
 
   @override
-  String get user_tab_fans => 'Follower';
+  String get user_tab_fans => 'Followers';
 
   @override
-  String get user_tab_focus => 'Focus';
+  String get user_tab_focus => 'Following';
 
   @override
-  String get user_tab_star => 'Star';
+  String get user_tab_star => 'Starred';
 
   @override
-  String get user_tab_honor => 'Honor';
+  String get user_tab_honor => 'Stars';
 
   @override
   String get user_dynamic_group => 'Members';
 
   @override
-  String get user_dynamic_title => 'Dynamic';
+  String get user_dynamic_title => 'Activity';
 
   @override
   String event_group_count(int count) {
@@ -285,16 +347,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get event_group_collapse => 'Collapse';
 
   @override
-  String get user_focus => 'Focused';
+  String get user_focus => 'Unfollow';
 
   @override
-  String get user_un_focus => 'Focus';
+  String get user_un_focus => 'Follow';
 
   @override
-  String get user_focus_no_support => 'Not Support.';
+  String get user_focus_no_support => 'You can’t follow organizations.';
 
   @override
-  String get user_create_at => 'Create at: ';
+  String get user_create_at => 'Joined ';
 
   @override
   String get user_orgs_title => 'Organization';

@@ -118,12 +118,14 @@ class _ReposHeaderItemState extends State<ReposHeaderItem> {
 
   ///仓库创建和提交状态信息
   _getInfoText(BuildContext context) {
-    String createStr = widget.reposHeaderViewModel.repositoryIsFork!
-        ? '${context.l10n.repos_fork_at}${widget.reposHeaderViewModel.repositoryParentName!}\n'
-        : "${context.l10n.repos_create_at}${widget.reposHeaderViewModel.created_at}\n";
+    final model = widget.reposHeaderViewModel;
+    final l = context.l10n;
+    String createStr = model.repositoryIsFork!
+        ? '${l.repos_fork_at}${model.repositoryParentName!}\n'
+        : "${l.repos_create_at}${CommonUtils.getNewsTimeStr(model.createdAt, l)}\n";
 
     String updateStr =
-        context.l10n.repos_last_commit + widget.reposHeaderViewModel.push_at;
+        l.repos_last_commit + CommonUtils.getNewsTimeStr(model.pushedAt, l);
 
     return createStr + updateStr;
   }
@@ -432,8 +434,8 @@ class ReposHeaderViewModel {
   String repositoryLastActivity = "";
   String? repositoryParentName = "";
   String? repositoryParentUser = "";
-  String created_at = "";
-  String push_at = "";
+  DateTime? createdAt;
+  DateTime? pushedAt;
   String? license = "";
   List<String?>? topics;
   int? allIssueCount = 0;
@@ -469,7 +471,7 @@ class ReposHeaderViewModel {
     license = map.license ?? "";
     repositoryParentName = map.parent?.reposName;
     repositoryParentUser = map.parent?.ownerName;
-    created_at = CommonUtils.getNewsTimeStr(DateTime.parse(map.createdAt!));
-    push_at = CommonUtils.getNewsTimeStr((DateTime.parse(map.pushAt!)));
+    createdAt = DateTime.tryParse(map.createdAt ?? '');
+    pushedAt = DateTime.tryParse(map.pushAt ?? '');
   }
 }

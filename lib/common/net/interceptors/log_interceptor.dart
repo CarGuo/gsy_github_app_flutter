@@ -19,10 +19,12 @@ class LogsInterceptors extends InterceptorsWrapper {
 
   @override
   onRequest(RequestOptions options, handler) async {
+    // 2026-12-17 #949：登录后读取用户资料时，控制台和网络面板均不保留授权头。
+    final headers = Map.of(options.headers)
+      ..removeWhere((key, _) => key.toLowerCase() == 'authorization');
     if (Config.DEBUG!) {
       printLog("请求url：${options.path} ${options.method}");
-      options.headers.forEach((k, v) => options.headers[k] = v ?? "");
-      printLog('请求头: ${options.headers}');
+      printLog('请求头: $headers');
       if (options.data != null) {
         printLog('请求参数: ${options.data}');
       }
@@ -36,7 +38,7 @@ class LogsInterceptors extends InterceptorsWrapper {
         data = <String, dynamic>{};
       }
       var map = {
-        "header:": {...options.headers},
+        "header:": headers,
       };
       if (options.method == "POST") {
         map["data"] = data;

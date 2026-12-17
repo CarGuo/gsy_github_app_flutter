@@ -167,9 +167,7 @@ class IssueTimelineItem extends StatelessWidget {
     // committed 事件 GitHub 顶层没有 actor，作者信息在 commit.author.name
     final actorName =
         event.actor?.login ?? event.commitAuthorName ?? '---';
-    final time = event.createdAt != null
-        ? CommonUtils.getNewsTimeStr(event.createdAt!)
-        : '';
+    final time = CommonUtils.getNewsTimeStr(event.createdAt, context.l10n);
 
     return InkWell(
       onTap: () {

@@ -73,6 +73,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get oauth_text => 'OAuth';
 
   @override
+  String get oauth_browser => 'ブラウザでログイン';
+
+  @override
+  String get oauth_google_hint =>
+      'GitHub に「Google で続行」が表示されたら選択します。表示されない場合は別の方法で GitHub にログインしてください。';
+
+  @override
+  String get oauth_browser_failed => 'ログインページを開けません。ブラウザを確認して再試行してください。';
+
+  @override
+  String get oauth_callback_failed => 'GitHub のログインを確認できませんでした。もう一度お試しください。';
+
+  @override
   String get login_out => 'ログアウト';
 
   @override
@@ -205,6 +218,29 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get load_more_text => '読み込み中';
+
+  @override
+  String get time_just_now => 'たった今';
+
+  @override
+  String time_seconds_ago(int count) {
+    return '$count秒前';
+  }
+
+  @override
+  String time_minutes_ago(int count) {
+    return '$count分前';
+  }
+
+  @override
+  String time_hours_ago(int count) {
+    return '$count時間前';
+  }
+
+  @override
+  String time_days_ago(int count) {
+    return '$count日前';
+  }
 
   @override
   String get home_dynamic => 'アクティビティ';

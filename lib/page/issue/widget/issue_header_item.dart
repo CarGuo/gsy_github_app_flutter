@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
+import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
 import 'package:gsy_github_app_flutter/model/issue.dart';
 import 'package:gsy_github_app_flutter/model/label.dart';
 import 'package:gsy_github_app_flutter/model/pull_request.dart';
@@ -390,7 +391,7 @@ class IssueHeaderItem extends StatelessWidget {
 
                             ///时间
                             Text(
-                              issueHeaderViewModel.actionTime,
+                              issueHeaderViewModel.actionTime(context.l10n),
                               style: GSYConstant.smallSubLightText,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -455,7 +456,11 @@ class IssueHeaderItem extends StatelessWidget {
 }
 
 class IssueHeaderViewModel {
-  String actionTime = "---";
+  DateTime? _createdAt;
+
+  String actionTime(AppLocalizations l10n) =>
+      CommonUtils.getNewsTimeStr(_createdAt, l10n, missing: '---');
+
   String? actionUser = "---";
   int? authorId;
   String? actionUserPic;
@@ -491,8 +496,7 @@ class IssueHeaderViewModel {
 
   new fromMap(Issue issueMap) {
     // 8.2.1：历史 Issue 也可能缺少作者或时间，仍应能阅读和回复。
-    final createdAt = issueMap.createdAt;
-    if (createdAt != null) actionTime = CommonUtils.getNewsTimeStr(createdAt);
+    _createdAt = issueMap.createdAt;
     authorId = issueMap.user?.id;
     actionUser = issueMap.user?.login;
     actionUserPic = issueMap.user?.avatar_url;

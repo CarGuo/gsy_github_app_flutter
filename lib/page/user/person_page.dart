@@ -41,9 +41,8 @@ class PersonPage extends StatefulWidget {
 class PersonState extends BasePersonState<PersonPage> {
   String beStaredCount = "---";
 
-  bool focusStatus = false;
-
-  String focus = "";
+  // #951：只保留关注状态，切换语言后按钮文案随页面重新生成。
+  bool? focusStatus;
 
   User? userInfo = User.empty();
 
@@ -127,9 +126,6 @@ class PersonState extends BasePersonState<PersonPage> {
     var focusRes = await UserRepository.checkFollowRequest(widget.userName);
     if (isShow) {
       setState(() {
-        focus = (focusRes != null && focusRes.result)
-            ? context.l10n.user_focus
-            : context.l10n.user_un_focus;
         focusStatus = (focusRes != null && focusRes.result);
       });
     }
@@ -179,6 +175,7 @@ class PersonState extends BasePersonState<PersonPage> {
 
   @override
   Widget buildContainer(BuildContext context) {
+    final following = focusStatus;
     return Scaffold(
         appBar: AppBar(
             title: GSYTitleBar(
@@ -189,13 +186,17 @@ class PersonState extends BasePersonState<PersonPage> {
         )),
         floatingActionButton: FloatingActionButton(
             child: AutoSizeText(
-              focus,
+              switch (following) {
+                null => '',
+                true => context.l10n.user_focus,
+                false => context.l10n.user_un_focus,
+              },
               minFontSize: 8,
               maxLines: 1,
             ),
             onPressed: () async {
               ///非组织成员可以关注
-              if (focus == '') {
+              if (following == null) {
                 return;
               }
               if (userInfo!.type == "Organization") {
@@ -205,7 +206,7 @@ class PersonState extends BasePersonState<PersonPage> {
               await CommonUtils.runWithLoading(
                 context,
                 () => UserRepository.doFollowRequest(
-                    widget.userName, focusStatus),
+                    widget.userName, following),
               );
               if (mounted) {
                 _getFocusStatus();

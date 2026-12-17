@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
+import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
 import 'package:gsy_github_app_flutter/model/event.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
@@ -63,7 +64,7 @@ class GSYEventItem extends StatelessWidget {
                       Expanded(
                           child: Text(eventViewModel.actionUser ?? "",
                               style: GSYConstant.smallTextBold)),
-                      Text(eventViewModel.actionTime,
+                      Text(eventViewModel.actionTime(context.l10n),
                           style: GSYConstant.smallSubText),
                     ],
                   ),
@@ -83,11 +84,14 @@ class EventViewModel {
   String? actionUser;
   String? actionUserPic;
   String? actionDes;
-  late String actionTime;
   String? actionTarget;
+  DateTime? _occurredAt;
+
+  String actionTime(AppLocalizations l10n) =>
+      CommonUtils.getNewsTimeStr(_occurredAt, l10n, missing: l10n.time_just_now);
 
   new fromEventMap(BuildContext context, Event event) {
-    actionTime = CommonUtils.getNewsTimeStr(event.createdAt ?? DateTime.now());
+    _occurredAt = event.createdAt;
     actionUser = event.actor?.login;
     actionUserPic = event.actor?.avatar_url;
     var as = EventUtils.getActionAndDes(context, event);
@@ -96,14 +100,14 @@ class EventViewModel {
   }
 
   new fromCommitMap(RepoCommit eventMap) {
-    actionTime = CommonUtils.getNewsTimeStr(eventMap.commit!.committer!.date!);
+    _occurredAt = eventMap.commit!.committer!.date;
     actionUser = eventMap.commit!.committer!.name;
     actionDes = "sha:${eventMap.sha!}";
     actionTarget = eventMap.commit!.message;
   }
 
   new fromNotify(BuildContext context, Model.Notification eventMap) {
-    actionTime = CommonUtils.getNewsTimeStr(eventMap.updateAt!);
+    _occurredAt = eventMap.updateAt;
     actionUser = eventMap.repository!.fullName;
     String? type = eventMap.subject!.type;
     String status = eventMap.unread!

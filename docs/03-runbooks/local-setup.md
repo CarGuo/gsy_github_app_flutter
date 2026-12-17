@@ -30,6 +30,12 @@ flutter build apk --release --target-platform=android-arm64 -t lib/main_prod.dar
 flutter build ios --simulator --no-codesign -t lib/main_prod.dart
 ```
 
+## GitHub 浏览器登录
+
+- 在 GitHub OAuth 应用中将 Authorization callback URL 设为 `gsygithubapp://authed`。使用原有配置即可，无需单独创建 Google OAuth 客户端。
+- Android 在 [AndroidManifest.xml](../../android/app/src/main/AndroidManifest.xml) 注册 [flutter_web_auth_2](https://pub.dev/packages/flutter_web_auth_2) 的 CallbackActivity，只接收对应 scheme 和 host。iOS 使用系统授权会话。变更原生插件后需重新构建应用。
+- 首次登录时点击「使用浏览器登录」。如果 GitHub 显示 Google 选项，可以在该页面使用 Google。取消后应回到登录页，重新发起授权时应打开新会话。勿在已登录的测试设备上卸载应用或清空账号来制造访客状态。
+
 ## 8.2.0 升级和发布
 
 Flutter 3.50 已弃用 SDK 中的 Material 和 Cupertino 入口。应用和测试统一从

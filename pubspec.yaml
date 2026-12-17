@@ -1,7 +1,7 @@
 name: gsy_github_app_flutter
 description: Github Application
 publish_to: none
-version: 8.2.1+74
+version: 8.2.2+75
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -74,6 +74,7 @@ dependencies:
   html: 0.15.8
   device_info_plus: 13.3.0
   url_launcher: 6.3.3
+  flutter_web_auth_2: 6.1.0
   android_intent_plus: 6.1.0
   shared_preferences: 2.5.6
   built_value: 8.13.1

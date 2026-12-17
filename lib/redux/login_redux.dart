@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/net/code.dart';
+import 'package:gsy_github_app_flutter/common/net/github_oauth.dart';
 import 'package:gsy_github_app_flutter/common/toast.dart';
 import 'package:gsy_github_app_flutter/db/sql_manager.dart';
 import 'package:gsy_github_app_flutter/common/repositories/user_repository.dart';
@@ -99,15 +100,15 @@ class LoginAction {
 
 class OAuthAction {
   final BuildContext context;
-  final String code;
+  final GitHubOAuthGrant grant;
 
-  new(this.context, this.code);
+  new(this.context, this.grant);
 }
 
 /// PAT/token 直接登录 action。
 ///
 /// 与 [OAuthAction] 语义同族：拿到一个"可以直接当 Authorization 头用"的 token，
-/// 差别只是 token 来源不同（OAuth webview 拿 code 交换 vs. 用户手输 PAT）。
+/// 差别只是 token 来源不同（GitHub OAuth 拿 code 交换 vs. 用户手输 PAT）。
 /// 走独立 epic 只是为了区分 [UserRepository.loginWithToken] 的调用点与失败语义，
 /// 让 UI 侧的 loading dialog / toast 都能沿用同一套 [LoginSuccessAction] 分支。
 class TokenLoginAction {
@@ -188,7 +189,7 @@ Stream<dynamic> loginEpic(Stream<dynamic> actions, EpicStore<GSYState> store) {
 Stream<dynamic> oauthEpic(Stream<dynamic> actions, EpicStore<GSYState> store) {
   return actions.whereType<OAuthAction>().switchMap((action) => _runLogin(
         action.context,
-        () => UserRepository.oauth(action.code, store),
+        () => UserRepository.oauth(action.grant, store),
       ));
 }
 

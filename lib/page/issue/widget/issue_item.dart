@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
+import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
 import 'package:gsy_github_app_flutter/model/issue.dart';
 import 'package:gsy_github_app_flutter/model/reactions.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
@@ -112,7 +113,7 @@ class IssueItem extends StatelessWidget {
           );
   }
 
-  Widget _renderMetaBadges(BuildContext context) {
+  List<Widget> _renderMetaBadges(BuildContext context) {
     final l = context.l10n;
     final badges = <Widget>[];
     final assoc = issueItemViewModel.authorAssociation;
@@ -131,11 +132,7 @@ class IssueItem extends StatelessWidget {
             style: GSYConstant.smallSubLightText),
       ));
     }
-    if (badges.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: Row(mainAxisSize: MainAxisSize.min, children: badges),
-    );
+    return badges;
   }
 
   Widget _smallBadge(String text, {required Color color}) {
@@ -212,21 +209,38 @@ class IssueItem extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
+                      // 8.2.2 #951：英文时间与多个身份标记可能同时出现。
+                      // 让作者和标记按可用宽度换行，避免挤出卡片。
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          ///用户名
                           Flexible(
-                              child: Text(issueItemViewModel.actionUser ??
-                                  context.l10n.discussion_author_ghost,
+                            flex: 3,
+                            child: Wrap(
+                              spacing: 4,
+                              runSpacing: 2,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  issueItemViewModel.actionUser ??
+                                      context.l10n.discussion_author_ghost,
                                   style: GSYConstant.smallTextBold,
-                                  overflow: TextOverflow.ellipsis)),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                ..._renderMetaBadges(context),
+                              ],
+                            ),
+                          ),
                           const SizedBox(width: 6),
-                          Expanded(child: _renderMetaBadges(context)),
-                          Text(
-                            issueItemViewModel.actionTime,
-                            style: GSYConstant.smallSubText,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          Flexible(
+                            flex: 2,
+                            child: Text(
+                              issueItemViewModel.actionTime(context.l10n),
+                              style: GSYConstant.smallSubText,
+                              textAlign: TextAlign.end,
+                            ),
                           ),
                         ],
                       ),
@@ -253,7 +267,11 @@ class IssueItem extends StatelessWidget {
 }
 
 class IssueItemViewModel {
-  String actionTime = "---";
+  DateTime? _createdAt;
+
+  String actionTime(AppLocalizations l10n) =>
+      CommonUtils.getNewsTimeStr(_createdAt, l10n, missing: '---');
+
   String? actionUser = "---";
   String? actionUserPic;
 
@@ -276,8 +294,7 @@ class IssueItemViewModel {
   new fromMap(Issue issueMap, {needTitle = true}) {
     String fullName = CommonUtils.getFullName(issueMap.repoUrl);
     // 8.2.1：历史评论的作者可能已注销，缺失时间时保留默认占位。
-    final createdAt = issueMap.createdAt;
-    if (createdAt != null) actionTime = CommonUtils.getNewsTimeStr(createdAt);
+    _createdAt = issueMap.createdAt;
     actionUser = issueMap.user?.login;
     actionUserPic = issueMap.user?.avatar_url;
     if (needTitle) {

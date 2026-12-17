@@ -73,6 +73,19 @@ class AppLocalizationsKo extends AppLocalizations {
   String get oauth_text => 'OAuth';
 
   @override
+  String get oauth_browser => '브라우저로 로그인';
+
+  @override
+  String get oauth_google_hint =>
+      'GitHub에 ‘Google로 계속하기’가 표시되면 선택하세요. 표시되지 않으면 다른 방법으로 GitHub에 로그인하세요.';
+
+  @override
+  String get oauth_browser_failed => '로그인 페이지를 열 수 없습니다. 브라우저를 확인하고 다시 시도하세요.';
+
+  @override
+  String get oauth_callback_failed => 'GitHub 로그인을 확인할 수 없습니다. 다시 시도하세요.';
+
+  @override
   String get login_out => '로그아웃';
 
   @override
@@ -204,6 +217,29 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get load_more_text => '로딩 중';
+
+  @override
+  String get time_just_now => '방금';
+
+  @override
+  String time_seconds_ago(int count) {
+    return '$count초 전';
+  }
+
+  @override
+  String time_minutes_ago(int count) {
+    return '$count분 전';
+  }
+
+  @override
+  String time_hours_ago(int count) {
+    return '$count시간 전';
+  }
+
+  @override
+  String time_days_ago(int count) {
+    return '$count일 전';
+  }
 
   @override
   String get home_dynamic => '동적';

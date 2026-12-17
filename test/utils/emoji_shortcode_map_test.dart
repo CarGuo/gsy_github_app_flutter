@@ -15,6 +15,22 @@ void main() {
       const unknown = ':this_shortcode_definitely_not_in_table:';
       expect(resolveEmojiShortcode(unknown), unknown);
     });
+
+    test('GitHub 别名按完整短码匹配，区分 smile 和 smiley', () {
+      expect(resolveEmojiShortcode(':smile:'), '😄');
+      expect(resolveEmojiShortcode(':smiley:'), '😃');
+      expect(resolveEmojiShortcode(':sweat_smile:'), '😅');
+      expect(resolveEmojiShortcode(':+1:'), '👍');
+    });
+
+    test('保留旧别名、彩色变体、原生表情和普通文本', () {
+      expect(resolveEmojiShortcode(':island:'), '🏝️');
+      expect(resolveEmojiShortcode(':gear:'), '⚙️');
+      expect(resolveEmojiShortcode('👩‍💻'), '👩‍💻');
+      expect(resolveEmojiShortcode('smiley'), 'smiley');
+      expect(resolveEmojiShortcode('status :smiley:'), 'status :smiley:');
+      expect(resolveEmojiShortcode(':'), ':');
+    });
   });
 
   group('GitHub Discussions 默认 category emoji 契约（回归防线）', () {

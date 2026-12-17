@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/model/release.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
@@ -27,7 +28,11 @@ class ReleaseItem extends StatelessWidget {
           child: Row(
             children: <Widget>[
               Expanded(child: Text(releaseItemViewModel.actionTitle!, style: GSYConstant.smallTextBold)),
-              Text(releaseItemViewModel.actionTime ?? "", style: GSYConstant.smallSubText),
+              Text(
+                CommonUtils.getNewsTimeStr(
+                    releaseItemViewModel.publishedAt, context.l10n),
+                style: GSYConstant.smallSubText,
+              ),
             ],
           ),
         ),
@@ -37,7 +42,7 @@ class ReleaseItem extends StatelessWidget {
 }
 
 class ReleaseItemViewModel {
-  String? actionTime;
+  DateTime? publishedAt;
   String? actionTitle;
   String? actionMode;
   String? actionTarget;
@@ -47,9 +52,7 @@ class ReleaseItemViewModel {
   new();
 
   new fromMap(Release map) {
-    if (map.publishedAt != null) {
-      actionTime = CommonUtils.getNewsTimeStr(map.publishedAt!);
-    }
+    publishedAt = map.publishedAt;
     actionTitle = map.name ?? map.tagName;
     actionTarget = map.targetCommitish;
     actionTargetHtml = map.bodyHtml;

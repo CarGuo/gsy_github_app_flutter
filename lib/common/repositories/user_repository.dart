@@ -16,6 +16,8 @@ import 'package:gsy_github_app_flutter/model/search_user_ql.dart';
 import 'package:gsy_github_app_flutter/model/user.dart';
 import 'package:gsy_github_app_flutter/model/user_org.dart';
 import 'package:gsy_github_app_flutter/common/net/address.dart';
+import 'package:gsy_github_app_flutter/common/net/github_oauth.dart';
+import 'package:gsy_github_app_flutter/common/net/code.dart';
 import 'package:gsy_github_app_flutter/common/net/api.dart';
 import 'package:gsy_github_app_flutter/provider/app_state_provider.dart';
 import 'package:gsy_github_app_flutter/redux/gsy_state.dart';
@@ -24,44 +26,30 @@ import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
 import 'package:redux/redux.dart';
 
 class UserRepository {
-  static oauth(code, store) async {
-    httpManager.clearAuthorization();
-
-    var res = await httpManager.netFetch(
-      "https://github.com/login/oauth/access_token?"
-      "client_id=${NetConfig.CLIENT_ID}"
-      "&client_secret=${NetConfig.CLIENT_SECRET}"
-      "&code=$code",
-      null,
-      null,
-      Options(method: "POST"),
-      noTip: true,
-    );
-    dynamic resultData;
-    if (res != null && res.result) {
-      var result = Uri.parse("gsy://oauth?${res.data}");
-      var token = result.queryParameters["access_token"]!;
-      var token0 = 'token $token';
-      await LocalStorage.save(Config.TOKEN_KEY, token0);
-
-      // 与 [loginWithToken] 保持一致：登录路径拿 profile 时抑制全局 toast，
-      // reducer 侧统一按 [DataResult.code] 决定失败文案。
-      resultData = await getUserInfo(null, noTip: true);
-      if (Config.DEBUG!) {
-        printLog("user result ${resultData.result}");
-        printLog(resultData.data);
-        printLog(res.data.toString());
-      }
-      if (resultData.result == true) {
-        store.dispatch(UpdateUserAction(resultData.data));
-        return DataResult(resultData.data, true, code: resultData.code);
-      }
-      // profile 拿失败：让上层区分 401（token 拿到了但不能用）还是网络错。
-      return DataResult(null, false, code: resultData?.code);
+  /// 2026-12-17 #949：授权成功后复用现有 Token 登录的用户校验及失败回滚。
+  static Future<DataResult> oauth(GitHubOAuthGrant grant, store) async {
+    const timeout = Duration(seconds: 30);
+    final client = Dio(BaseOptions(
+      connectTimeout: timeout,
+      receiveTimeout: timeout,
+      sendTimeout: timeout,
+    ));
+    String? token;
+    try {
+      token = await grant.exchange(client);
+    } on DioException catch (error) {
+      final code = switch (error.type) {
+        DioExceptionType.connectionTimeout ||
+        DioExceptionType.sendTimeout ||
+        DioExceptionType.receiveTimeout => Code.NETWORK_TIMEOUT,
+        _ => error.response?.statusCode ?? Code.NETWORK_ERROR,
+      };
+      return DataResult(null, false, code: code);
+    } finally {
+      client.close();
     }
-
-    // 换 access_token 这一步就挂了：透传底层 code（可能是 -1 网络 / 5xx 之类）。
-    return DataResult(null, false, code: res?.code);
+    if (token == null) return DataResult(null, false);
+    return loginWithToken(token, store);
   }
 
   /// 使用用户提供的 Personal Access Token（PAT）直接登录。
@@ -81,7 +69,11 @@ class UserRepository {
   ///
   /// 返回 [DataResult]，`result=true` 当且仅当 `/user` 拉到了合法用户。
   /// 上层（[TokenLoginAction] 的 epic）根据 result 决定 [LoginSuccessAction]。
-  static loginWithToken(String rawToken, store) async {
+  static Future<DataResult> loginWithToken(
+    String rawToken,
+    store, {
+    Future<DataResult> Function()? fetchProfile,
+  }) async {
     final trimmed = rawToken.trim();
     if (trimmed.isEmpty) {
       return DataResult(null, false);
@@ -99,32 +91,25 @@ class UserRepository {
       return DataResult(null, false);
     }
 
-    httpManager.clearAuthorization();
-    final headerValue = 'token $bareToken';
-    await LocalStorage.save(Config.TOKEN_KEY, headerValue);
-
-    // noTip: true —— 登录路径不要走全局 [HttpErrorEvent] toast，
-    // 401 会被全局翻译成 "未授权或授权登录失败"，跟 reducer 里的登录失败提示重叠，
-    // 用户会看到两个都像 "网络问题" 的 toast，反而误导。
-    final resultData = await getUserInfo(null, noTip: true);
-    if (Config.DEBUG!) {
-      printLog(
-          "token login user result ${resultData.result} code=${resultData.code}");
+    // 2026-12-17 #949：PAT 和 OAuth 都要等旧凭据移除后再写入。
+    // 资料请求或解析抛异常也要回滚，避免冷启动时误认登录成功。
+    await httpManager.clearAuthorization();
+    var accepted = false;
+    try {
+      await LocalStorage.save(Config.TOKEN_KEY, 'token $bareToken');
+      // noTip 让登录 reducer 统一提示失败原因。
+      final DataResult result = fetchProfile == null
+          ? await getUserInfo(null, noTip: true)
+          : await fetchProfile();
+      if (!result.result || result.data is! User) {
+        return DataResult(null, false, code: result.code);
+      }
+      store.dispatch(UpdateUserAction(result.data as User));
+      accepted = true;
+      return result;
+    } finally {
+      if (!accepted) await httpManager.clearAuthorization();
     }
-    if (resultData != null && resultData.result == true) {
-      store.dispatch(UpdateUserAction(resultData.data));
-      return DataResult(resultData.data, true, code: resultData.code);
-    }
-
-    // token 不合法（401 / 403 / 网络异常）：立刻回滚，避免下次冷启动
-    // [initUserInfo] 读到一个不能用的 token 又静默"看起来已登录"，把用户困在错状态。
-    await LocalStorage.remove(Config.TOKEN_KEY);
-    httpManager.clearAuthorization();
-    // 关键：把 statusCode 透传给上层，让登录 epic / reducer 能区分：
-    // - 401 / 403 → token 无效（用户看到 "Token 无效"）
-    // - -1 / -2 / -4 → 网络异常（用户看到 "网络错误"）
-    // 之前只返回 `DataResult(null, false)`，上层永远只能给含糊提示。
-    return DataResult(null, false, code: resultData?.code);
   }
 
   static login(String userName, String password, store) async {

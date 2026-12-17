@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gsy_github_app_flutter/common/config/config.dart';
 import 'package:gsy_github_app_flutter/common/local/local_storage.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
+import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/net/address.dart';
 import 'package:gsy_github_app_flutter/common/toast.dart';
@@ -29,18 +30,6 @@ import 'package:url_launcher/url_launcher.dart';
 typedef StringList = List<String>;
 
 class CommonUtils {
-  static const double MILLIS_LIMIT = 1000.0;
-
-  static const double SECONDS_LIMIT = 60 * MILLIS_LIMIT;
-
-  static const double MINUTES_LIMIT = 60 * SECONDS_LIMIT;
-
-  static const double HOURS_LIMIT = 24 * MINUTES_LIMIT;
-
-  static const double DAYS_LIMIT = 30 * HOURS_LIMIT;
-
-  static Locale? curLocale;
-
   static String getDateStr(DateTime? date) {
     if (date == null || date.toString() == "") {
       return "";
@@ -50,42 +39,18 @@ class CommonUtils {
     return date.toString().substring(0, 10);
   }
 
-  ///日期格式转换
-  static String getNewsTimeStr(DateTime date) {
-    int subTimes =
-        DateTime.now().millisecondsSinceEpoch - date.millisecondsSinceEpoch;
-    return switch (subTimes) {
-      < MILLIS_LIMIT => (curLocale != null)
-          ? (curLocale!.languageCode != "zh")
-              ? "right now"
-              : "刚刚"
-          : "刚刚",
-      < SECONDS_LIMIT => (subTimes / MILLIS_LIMIT).round().toString() +
-          ((curLocale != null)
-              ? (curLocale!.languageCode != "zh")
-                  ? " seconds ago"
-                  : " 秒前"
-              : " 秒前"),
-      < MINUTES_LIMIT => (subTimes / SECONDS_LIMIT).round().toString() +
-          ((curLocale != null)
-              ? (curLocale!.languageCode != "zh")
-                  ? " min ago"
-                  : " 分钟前"
-              : " 分钟前"),
-      < HOURS_LIMIT => (subTimes / MINUTES_LIMIT).round().toString() +
-          ((curLocale != null)
-              ? (curLocale!.languageCode != "zh")
-                  ? " hours ago"
-                  : " 小时前"
-              : " 小时前"),
-      < DAYS_LIMIT => (subTimes / HOURS_LIMIT).round().toString() +
-          ((curLocale != null)
-              ? (curLocale!.languageCode != "zh")
-                  ? " days ago"
-                  : " 天前"
-              : " 天前"),
-      _ => getDateStr(date)
-    };
+  /// 2026-12 / #951：由渲染处传入当前语言。旧 curLocale 没有赋值，
+  /// 导致英文界面也显示中文。可跨语言切换复用的模型只保存原始日期。
+  static String getNewsTimeStr(DateTime? date, AppLocalizations l10n,
+      {String missing = ''}) {
+    if (date == null) return missing;
+    final elapsed = DateTime.now().difference(date);
+    if (elapsed.inSeconds < 1) return l10n.time_just_now;
+    if (elapsed.inMinutes < 1) return l10n.time_seconds_ago(elapsed.inSeconds);
+    if (elapsed.inHours < 1) return l10n.time_minutes_ago(elapsed.inMinutes);
+    if (elapsed.inDays < 1) return l10n.time_hours_ago(elapsed.inHours);
+    if (elapsed.inDays < 30) return l10n.time_days_ago(elapsed.inDays);
+    return getDateStr(date);
   }
 
   static getLocalPath() async {

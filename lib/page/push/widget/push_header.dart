@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/model/push_commit.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
@@ -78,7 +79,9 @@ class PushHeader extends StatelessWidget {
                             margin: const EdgeInsets.only(top: 6.0, bottom: 2.0),
                             alignment: Alignment.topLeft,
                             child: Text(
-                              pushHeaderViewModel.pushTime,
+                              CommonUtils.getNewsTimeStr(
+                                  pushHeaderViewModel.pushTime, context.l10n,
+                                  missing: '---'),
                               style: GSYConstant.smallTextWhite,
                               maxLines: 2,
                             )),
@@ -113,7 +116,7 @@ class PushHeaderViewModel {
   String? actionUser = "---";
   String? actionUserPic;
   String pushDes = "---";
-  String pushTime = "---";
+  DateTime? pushTime;
   String editCount = "---";
   String addCount = "---";
   String deleteCount = "---";
@@ -135,7 +138,7 @@ class PushHeaderViewModel {
     actionUser = name;
     actionUserPic = pic;
     pushDes = "Push at ${pushMap.commit!.message!}";
-    pushTime = CommonUtils.getNewsTimeStr(pushMap.commit!.committer!.date!);
+    pushTime = pushMap.commit!.committer!.date;
     editCount = "${pushMap.files!.length}";
     addCount = "${pushMap.stats!.additions}";
     deleteCount = "${pushMap.stats!.deletions}";

@@ -1,13 +1,9 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
-import 'package:gsy_github_app_flutter/common/logger.dart';
+import 'package:gsy_github_app_flutter/common/net/github_oauth.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
-import 'package:gsy_github_app_flutter/widget/gsy_common_option_widget.dart';
-import 'package:webview_flutter/webview_flutter.dart';
 
 class LoginWebView extends StatefulWidget {
   final String url;
@@ -20,93 +16,63 @@ class LoginWebView extends StatefulWidget {
 }
 
 class _LoginWebViewState extends State<LoginWebView> {
-  late final WebViewController controller;
-
-  final GlobalKey webViewKey = GlobalKey();
-
-  InAppWebViewController? webViewController;
-
-  late final PlatformWebViewControllerCreationParams params;
+  bool isLoading = true;
+  bool _returned = false;
 
   @override
   void initState() {
     super.initState();
+    // #949：插件的默认调试日志包含导航参数，不能将授权回调写入日志。
+    PlatformInAppWebViewController.debugLoggingSettings.enabled = false;
   }
 
-  _renderTitle() {
-    if (widget.url.isEmpty) {
-      return Text(widget.title);
+  // 2026-12-17 #949：只返回一次完整回调，交给发起登录的页面校验 state。
+  bool _returnCallback(WebUri? url) {
+    if (url == null || url.scheme != GitHubOAuthSession.callback.scheme) {
+      return false;
     }
-    return Row(children: [
-      Expanded(
-          child: Text(
-        widget.title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-      )),
-      GSYCommonOptionWidget(url: widget.url),
-    ]);
+    if (mounted && !_returned && ModalRoute.isCurrentOf(context) == true) {
+      _returned = true;
+      Navigator.of(context).pop(url.toString());
+    }
+    return true;
   }
-
-  final FocusNode focusNode = FocusNode();
-
-  bool isLoading = true;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: _renderTitle(),
+        title: Text(widget.title),
       ),
       body: Stack(
         children: <Widget>[
-          TextField(
-            focusNode: focusNode,
-          ),
           InAppWebView(
-            key: webViewKey,
             initialUrlRequest: URLRequest(url: WebUri(widget.url)),
-            onWebViewCreated: (controller) {
-              webViewController = controller;
-              webViewController?.loadUrl(
-                  urlRequest: URLRequest(url: WebUri(widget.url)));
-            },
-            onLoadStart: (controller, url) {
-              setState(() {
-                isLoading = true;
-              });
-            },
             initialSettings: InAppWebViewSettings(
               useHybridComposition: true,
               allowsInlineMediaPlayback: true,
               mediaPlaybackRequiresUserGesture: true,
-              useShouldOverrideUrlLoading: Platform.isIOS ? true : false,
+              useShouldOverrideUrlLoading: true,
             ),
-            shouldOverrideUrlLoading: (controller, navigationAction) async {
-              var url = navigationAction.request.url!.toString();
-              if (url.startsWith("gsygithubapp://authed")) {
-                var code = Uri.parse(url).queryParameters["code"];
-                printLog("code $code");
-                Navigator.of(context).pop(code);
+            shouldOverrideUrlLoading: (controller, action) async {
+              if (action.isForMainFrame && _returnCallback(action.request.url)) {
                 return NavigationActionPolicy.CANCEL;
               }
               return NavigationActionPolicy.ALLOW;
             },
-            onLoadStop: (controller, url) async {
-              setState(() {
-                isLoading = false;
-              });
-              if (url.toString().startsWith("gsygithubapp://authed")) {
-                var code = Uri.parse(url.toString()).queryParameters["code"];
-                printLog("code $code");
-                Navigator.of(context).pop(code);
+            onLoadStart: (controller, url) {
+              if (mounted && !_returned && !isLoading) {
+                setState(() => isLoading = true);
+              }
+            },
+            onLoadStop: (controller, url) {
+              if (!_returnCallback(url) && mounted && !_returned && isLoading) {
+                setState(() => isLoading = false);
               }
             },
             onProgressChanged: (controller, progress) {
-              if (progress == 100) {
-                setState(() {
-                  isLoading = false;
-                });
+              if (progress == 100 && mounted && !_returned && isLoading) {
+                setState(() => isLoading = false);
               }
             },
           ),

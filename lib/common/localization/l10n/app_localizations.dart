@@ -225,6 +225,30 @@ abstract class AppLocalizations {
   /// **'OAuth'**
   String get oauth_text;
 
+  /// No description provided for @oauth_browser.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in via browser'**
+  String get oauth_browser;
+
+  /// No description provided for @oauth_google_hint.
+  ///
+  /// In en, this message translates to:
+  /// **'On GitHub, choose “Continue with Google” if available. Otherwise, use another GitHub sign-in method.'**
+  String get oauth_google_hint;
+
+  /// No description provided for @oauth_browser_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the sign-in page. Check your browser and try again.'**
+  String get oauth_browser_failed;
+
+  /// No description provided for @oauth_callback_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub sign-in could not be verified. Please try again.'**
+  String get oauth_callback_failed;
+
   /// No description provided for @login_out.
   ///
   /// In en, this message translates to:
@@ -489,22 +513,52 @@ abstract class AppLocalizations {
   /// **'Loading'**
   String get load_more_text;
 
+  /// No description provided for @time_just_now.
+  ///
+  /// In en, this message translates to:
+  /// **'right now'**
+  String get time_just_now;
+
+  /// No description provided for @time_seconds_ago.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} second ago} other{{count} seconds ago}}'**
+  String time_seconds_ago(int count);
+
+  /// No description provided for @time_minutes_ago.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} minute ago} other{{count} minutes ago}}'**
+  String time_minutes_ago(int count);
+
+  /// No description provided for @time_hours_ago.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} hour ago} other{{count} hours ago}}'**
+  String time_hours_ago(int count);
+
+  /// No description provided for @time_days_ago.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{{count} day ago} other{{count} days ago}}'**
+  String time_days_ago(int count);
+
   /// No description provided for @home_dynamic.
   ///
   /// In en, this message translates to:
-  /// **'Dynamic'**
+  /// **'Feed'**
   String get home_dynamic;
 
   /// No description provided for @home_trend.
   ///
   /// In en, this message translates to:
-  /// **'Trend'**
+  /// **'Trending'**
   String get home_trend;
 
   /// No description provided for @home_my.
   ///
   /// In en, this message translates to:
-  /// **'My'**
+  /// **'Profile'**
   String get home_my;
 
   /// No description provided for @trend_user_title.
@@ -546,31 +600,31 @@ abstract class AppLocalizations {
   /// No description provided for @user_tab_repos.
   ///
   /// In en, this message translates to:
-  /// **'Repository'**
+  /// **'Repos'**
   String get user_tab_repos;
 
   /// No description provided for @user_tab_fans.
   ///
   /// In en, this message translates to:
-  /// **'Follower'**
+  /// **'Followers'**
   String get user_tab_fans;
 
   /// No description provided for @user_tab_focus.
   ///
   /// In en, this message translates to:
-  /// **'Focus'**
+  /// **'Following'**
   String get user_tab_focus;
 
   /// No description provided for @user_tab_star.
   ///
   /// In en, this message translates to:
-  /// **'Star'**
+  /// **'Starred'**
   String get user_tab_star;
 
   /// No description provided for @user_tab_honor.
   ///
   /// In en, this message translates to:
-  /// **'Honor'**
+  /// **'Stars'**
   String get user_tab_honor;
 
   /// No description provided for @user_dynamic_group.
@@ -582,7 +636,7 @@ abstract class AppLocalizations {
   /// No description provided for @user_dynamic_title.
   ///
   /// In en, this message translates to:
-  /// **'Dynamic'**
+  /// **'Activity'**
   String get user_dynamic_title;
 
   /// No description provided for @event_group_count.
@@ -606,25 +660,25 @@ abstract class AppLocalizations {
   /// No description provided for @user_focus.
   ///
   /// In en, this message translates to:
-  /// **'Focused'**
+  /// **'Unfollow'**
   String get user_focus;
 
   /// No description provided for @user_un_focus.
   ///
   /// In en, this message translates to:
-  /// **'Focus'**
+  /// **'Follow'**
   String get user_un_focus;
 
   /// No description provided for @user_focus_no_support.
   ///
   /// In en, this message translates to:
-  /// **'Not Support.'**
+  /// **'You can’t follow organizations.'**
   String get user_focus_no_support;
 
   /// No description provided for @user_create_at.
   ///
   /// In en, this message translates to:
-  /// **'Create at: '**
+  /// **'Joined '**
   String get user_create_at;
 
   /// No description provided for @user_orgs_title.

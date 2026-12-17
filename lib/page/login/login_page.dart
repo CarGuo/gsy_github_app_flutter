@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_redux/flutter_redux.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
-import 'package:gsy_github_app_flutter/common/net/address.dart';
+import 'package:gsy_github_app_flutter/common/net/github_oauth.dart';
 import 'package:gsy_github_app_flutter/common/toast.dart';
 import 'package:gsy_github_app_flutter/common/utils/navigator_utils.dart';
 import 'package:gsy_github_app_flutter/redux/gsy_state.dart';
@@ -22,7 +24,7 @@ import 'package:gsy_github_app_flutter/widget/particle/particle_widget.dart';
 /// 登录（[LoginBLoC.loginIn]）保留在 [LoginAction] 语义中但已不可用。
 /// 主入口改为：
 ///   1. Token 登录（Personal Access Token 手输）
-///   2. OAuth 登录（webview 授权拿 code 换 access_token）
+///   2. OAuth 登录（系统浏览器或应用内 WebView）
 /// 两条路径最终在 [UserRepository] 层汇聚到同一个 token 落地流程。
 class LoginPage extends StatefulWidget {
   static const String sName = "login";
@@ -63,10 +65,11 @@ class _LoginPageState extends State<LoginPage> with LoginBLoC {
                           borderRadius:
                               BorderRadius.all(Radius.circular(10.0))),
                       color: GSYColors.cardWhite,
-                      margin: const EdgeInsets.only(left: 30.0, right: 30.0),
+                      // 8.2.2：为窄屏上的完整 Token 提示和登录按钮留出空间。
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
                       child: Padding(
                         padding: const EdgeInsets.only(
-                            left: 30.0, top: 40.0, right: 30.0, bottom: 0.0),
+                            left: 16, top: 40, right: 16, bottom: 0),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           mainAxisSize: MainAxisSize.min,
@@ -76,6 +79,21 @@ class _LoginPageState extends State<LoginPage> with LoginBLoC {
                                 width: 90.0,
                                 height: 90.0),
                             const Padding(padding: EdgeInsets.all(10.0)),
+                            // 2026-12-17 #949：Google 社交登录必须经过系统浏览器。
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.open_in_browser),
+                              label: Text(context.l10n.oauth_browser),
+                              onPressed: _authorizing
+                                  ? null
+                                  : () => oauthLogin(browser: true),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              context.l10n.oauth_google_hint,
+                              textAlign: TextAlign.center,
+                              style: GSYConstant.smallSubText,
+                            ),
+                            const SizedBox(height: 20),
                             // Token 输入框：既支持"Personal Access Token"原文
                             // 粘贴，也兼容用户手抖带上的 "token xxx" / "Bearer xxx"
                             // 前缀（在 UserRepository.loginWithToken 内做清洗）。
@@ -148,11 +166,7 @@ mixin LoginBLoC on State<LoginPage> {
   final TextEditingController tokenController = TextEditingController();
 
   String _token = "";
-
-  @override
-  void initState() {
-    super.initState();
-  }
+  bool _authorizing = false;
 
   @override
   void dispose() {
@@ -168,6 +182,7 @@ mixin LoginBLoC on State<LoginPage> {
   /// - 失败：epic 会 dispatch [LoginSuccessAction(false)]，同时 repository
   ///   已回滚不合法的 token，避免留在 LocalStorage 里污染下一次冷启动
   tokenLogin() async {
+    if (_authorizing) return;
     final trimmed = _token.trim();
     if (trimmed.isEmpty) {
       showToast(context.l10n.token_login_empty);
@@ -177,15 +192,37 @@ mixin LoginBLoC on State<LoginPage> {
         .dispatch(TokenLoginAction(context, trimmed));
   }
 
-  oauthLogin() async {
-    var st = StoreProvider.of<GSYState>(context);
-    String? code = await NavigatorUtils.goLoginWebView(
-        context, Address.getOAuthUrl(), context.l10n.oauth_text);
-
-    if (code != null && code.isNotEmpty) {
-      ///通过 redux 去执行登陆流程
-      // ignore: use_build_context_synchronously
-      st.dispatch(OAuthAction(context, code));
+  Future<void> oauthLogin({bool browser = false}) async {
+    if (_authorizing) return;
+    setState(() => _authorizing = true);
+    try {
+      final session = GitHubOAuthSession();
+      final url = session.authorizationUri.toString();
+      final String? result = browser
+          ? await FlutterWebAuth2.authenticate(
+              url: url,
+              callbackUrlScheme: GitHubOAuthSession.callback.scheme,
+            )
+          : await NavigatorUtils.goLoginWebView(
+              context, url, context.l10n.oauth_text);
+      if (!mounted || result == null) return;
+      final uri = Uri.tryParse(result);
+      final grant = uri == null ? null : session.finish(uri);
+      if (grant == null) {
+        showToast(context.l10n.oauth_callback_failed);
+        return;
+      }
+      StoreProvider.of<GSYState>(context).dispatch(OAuthAction(context, grant));
+    } on FormatException {
+      if (mounted) showToast(context.l10n.oauth_callback_failed);
+    } on PlatformException catch (e) {
+      if (mounted && e.code != 'CANCELED') {
+        showToast(context.l10n.oauth_browser_failed);
+      }
+    } on MissingPluginException {
+      if (mounted) showToast(context.l10n.oauth_browser_failed);
+    } finally {
+      if (mounted) setState(() => _authorizing = false);
     }
   }
 }

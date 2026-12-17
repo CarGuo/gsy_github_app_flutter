@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
 import 'package:gsy_github_app_flutter/common/event/http_error_event.dart';
 import 'package:gsy_github_app_flutter/common/event/index.dart';
 import 'package:gsy_github_app_flutter/common/net/result_data.dart';
@@ -216,7 +217,7 @@ void main() {
       needTitle: false,
     );
     expect(model.actionUser, isNull);
-    expect(model.actionTime, '---');
+    expect(model.actionTime(lookupAppLocalizations(const Locale('en'))), '---');
     expect(model.issueComment, 'ok');
   });
 

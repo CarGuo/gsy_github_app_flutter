@@ -41,10 +41,10 @@ class TokenInterceptors extends InterceptorsWrapper {
   }
 
   ///清除授权
-  clearAuthorization() {
+  Future<void> clearAuthorization() async {
     _token = null;
-    LocalStorage.remove(Config.TOKEN_KEY);
     releaseClient();
+    await LocalStorage.remove(Config.TOKEN_KEY);
   }
 
   ///获取授权token
