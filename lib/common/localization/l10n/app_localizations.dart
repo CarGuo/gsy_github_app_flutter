@@ -321,6 +321,36 @@ abstract class AppLocalizations {
   /// **'Vibration'**
   String get home_vibration;
 
+  /// No description provided for @home_pulse.
+  ///
+  /// In en, this message translates to:
+  /// **'Sound and motion'**
+  String get home_pulse;
+
+  /// No description provided for @home_pulse_prompt_title.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on sound and motion?'**
+  String get home_pulse_prompt_title;
+
+  /// No description provided for @home_pulse_prompt_body.
+  ///
+  /// In en, this message translates to:
+  /// **'Hear a brief sound and see a subtle animation when you switch tabs, pull to refresh, or react. You can change this anytime in the home sidebar.'**
+  String get home_pulse_prompt_body;
+
+  /// No description provided for @home_pulse_keep_off.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep off'**
+  String get home_pulse_keep_off;
+
+  /// No description provided for @home_pulse_enable.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on'**
+  String get home_pulse_enable;
+
   /// No description provided for @home_change_grey.
   ///
   /// In en, this message translates to:

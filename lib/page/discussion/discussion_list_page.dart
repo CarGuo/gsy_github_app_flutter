@@ -12,6 +12,7 @@ import 'package:gsy_github_app_flutter/common/utils/emoji_shortcode_map.dart';
 import 'package:gsy_github_app_flutter/common/utils/navigator_utils.dart';
 import 'package:gsy_github_app_flutter/page/discussion/widget/discussion_item.dart';
 import 'package:gsy_github_app_flutter/page/repos/provider/repos_detail_provider.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/pull/gsy_pull_load_widget.dart';
 import 'package:gsy_github_app_flutter/widget/state/gsy_list_state.dart';
 import 'package:provider/provider.dart';
@@ -498,6 +499,9 @@ class DiscussionListPageState extends State<DiscussionListPage>
       rootNav.pop(); // 关 loading（root）
       localNav.pop(); // 关 edit dialog（本页最近 navigator）
       showToast(context.l10n.discussion_create_success);
+      if (res.data?['createDiscussion'] case {'discussion': {'id': String()}}) {
+        GSYPulse.play(context, PulseCue.success);
+      }
       // 让列表从服务器重拉第一页。**不**在这里提前把 _endCursor/_hasNextPage
       // 置空：_fetchPage 成功分支会用新首页的 pageInfo 覆盖游标；若刷新失败，
       // 保留旧游标，loadMore 仍可用（提前置空会在刷新失败后永久翻不了页）。

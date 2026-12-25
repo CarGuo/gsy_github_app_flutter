@@ -15,6 +15,7 @@ import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
 import 'package:gsy_github_app_flutter/common/utils/navigator_utils.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_common_option_widget.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/state/gsy_list_state.dart';
 import 'package:gsy_github_app_flutter/widget/pull/gsy_pull_load_widget.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_title_bar.dart';
@@ -186,6 +187,14 @@ class _IssueDetailPageState extends State<IssueDetailPage>
     setState(fn);
   }
 
+  // 8.2.3：已有表情可能在反查后转为新增，按实际成功的写请求反馈。
+  // 初次加载、乐观更新、失败回滚和后续的服务端对齐都不触发。
+  void _issueReactionSucceeded(PulseCue cue) {
+    if (!mounted) return;
+    GSYPulse.play(context, cue);
+    _getHeaderInfo();
+  }
+
   /// issue 头部 reaction 加/减
   ///
   /// 交互语义（对齐 GitHub 官方）：
@@ -224,7 +233,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           });
           if (mounted) showToast(addFailedText);
         } else {
-          if (mounted) _getHeaderInfo();
+          _issueReactionSucceeded(PulseCue.reaction);
         }
         return;
       }
@@ -269,7 +278,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           });
           if (mounted) showToast(addFailedText);
         } else {
-          if (mounted) _getHeaderInfo();
+          _issueReactionSucceeded(PulseCue.reaction);
         }
         return;
       }
@@ -282,7 +291,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
         });
         if (mounted) showToast(removeFailedText);
       } else {
-        if (mounted) _getHeaderInfo();
+        _issueReactionSucceeded(PulseCue.toggle);
       }
     } finally {
       _reactionInFlight.remove(key);
@@ -319,7 +328,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           });
           if (mounted) showToast(addFailedText);
         } else {
-          await _refreshCommentReactions(comment);
+          await _commentReactionSucceeded(comment, PulseCue.reaction);
         }
         return;
       }
@@ -360,7 +369,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           });
           if (mounted) showToast(addFailedText);
         } else {
-          await _refreshCommentReactions(comment);
+          await _commentReactionSucceeded(comment, PulseCue.reaction);
         }
         return;
       }
@@ -373,7 +382,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
         });
         if (mounted) showToast(removeFailedText);
       } else {
-        await _refreshCommentReactions(comment);
+        await _commentReactionSucceeded(comment, PulseCue.toggle);
       }
     } finally {
       _reactionInFlight.remove(key);
@@ -386,7 +395,8 @@ class _IssueDetailPageState extends State<IssueDetailPage>
   ///   避免用户已经 hover/select 的状态被覆盖
   /// - 对齐请求本身失败静默保留本地乐观值，下次列表刷新自然恢复
   /// - `mounted` 校验前置，避免离开页面后 setState 抛
-  Future<void> _refreshCommentReactions(Issue comment) async {
+  Future<void> _commentReactionSucceeded(Issue comment, PulseCue cue) async {
+    if (mounted) GSYPulse.play(context, cue);
     if (comment.id == null) return;
     final res = await IssueRepository.getIssueCommentDetailRequest(
         widget.userName, widget.reposName, comment.id);
@@ -427,6 +437,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           if (!mounted) return;
           showRefreshLoading();
           Navigator.pop(context);
+          GSYPulse.play(context, PulseCue.success);
         }
       },
       valueController: TextEditingController(text: content),
@@ -460,6 +471,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           if (!mounted) return;
           _getHeaderInfo();
           Navigator.pop(context);
+          GSYPulse.play(context, PulseCue.success);
         }
       },
       valueController: TextEditingController(text: content),
@@ -493,6 +505,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           if (!mounted) return;
           showRefreshLoading();
           Navigator.pop(context);
+          GSYPulse.play(context, PulseCue.success);
         }
       },
       needTitle: false,

@@ -13,6 +13,7 @@ import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
 import 'package:gsy_github_app_flutter/common/utils/event_utils.dart';
 import 'package:gsy_github_app_flutter/common/utils/navigator_utils.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_event_item.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_select_item_widget.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_title_bar.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
@@ -427,6 +428,7 @@ class _NotifyPageState extends State<NotifyPage>
     final ok = res != null && res.result == true;
     if (ok) {
       notifySignal.remove(notification);
+      GSYPulse.play(context, PulseCue.success);
     } else {
       showToast(context.l10n.notify_read_failed);
     }
@@ -440,6 +442,7 @@ class _NotifyPageState extends State<NotifyPage>
     if (!mounted) return;
     if (res.result == true) {
       notifySignal.remove(notification);
+      GSYPulse.play(context, PulseCue.success);
       showToast(context.l10n.notify_archive_success);
     } else {
       showToast(context.l10n.notify_archive_failed);
@@ -452,6 +455,7 @@ class _NotifyPageState extends State<NotifyPage>
         notification.id.toString());
     if (!mounted) return;
     if (res.result == true) {
+      GSYPulse.play(context, PulseCue.toggle);
       showToast(context.l10n.notify_subscribe_success);
     } else {
       showToast(context.l10n.notify_subscribe_failed);
@@ -464,6 +468,7 @@ class _NotifyPageState extends State<NotifyPage>
         notification.id.toString());
     if (!mounted) return;
     if (res.result == true) {
+      GSYPulse.play(context, PulseCue.toggle);
       showToast(context.l10n.notify_unsubscribe_success);
     } else {
       showToast(context.l10n.notify_subscribe_failed);
@@ -633,6 +638,7 @@ class _NotifyPageState extends State<NotifyPage>
             );
             if (res != null && res.result) {
               if (!mounted) return;
+              GSYPulse.play(this.context, PulseCue.success);
               _forceRefresh();
             }
           },

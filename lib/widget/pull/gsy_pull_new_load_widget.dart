@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_adaptive_shell.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/pull/gsy_refresh_sliver.dart'
     as IOS;
 import 'package:material_ui/material_ui.dart';
@@ -57,6 +58,9 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
   final Map<Timer, Completer<bool>> _loadWaiters = {};
   int _controlGeneration = 0;
 
+  // 8.2.3：animateTo(-141) 可能直接接管短拖的回弹。只有手指越线才标记，
+  // 松手后的回弹仍需保留这次手动刷新，直到下一轮滚动开始。
+  bool _userPull = false;
   bool isRefreshing = false;
 
   bool isLoadMoring = false;
@@ -263,6 +267,17 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
           ///用ios模式的下拉刷新
           return NotificationListener(
             onNotification: (ScrollNotification notification) {
+              if (notification.depth == 0) {
+                if (notification is ScrollStartNotification) {
+                  _userPull = false;
+                } else if (notification is ScrollUpdateNotification &&
+                    notification.dragDetails != null) {
+                  final metrics = notification.metrics;
+                  if (metrics.minScrollExtent - metrics.pixels >= iosRefreshHeight) {
+                    _userPull = true;
+                  }
+                }
+              }
               ///通知 CupertinoSliverRefreshControl 当前的拖拽状态
               sliverRefreshKey.currentState!
                   .notifyScrollNotification(notification);
@@ -389,17 +404,28 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
     return Align(
       alignment: Alignment.bottomCenter,
       child: Container(
-        color: Colors.black,
-        width: MediaQuery.sizeOf(context!).width,
+        width: double.infinity,
+        clipBehavior: Clip.hardEdge,
+        decoration: const BoxDecoration(color: Color(0xFF010408)),
 
         ///动态大小处理
         height:
             pulledExtent! > iosRefreshHeight ? pulledExtent : iosRefreshHeight,
-        // 2026-09-13: Same pull/refresh behavior, now using the migrated Rive asset.
-        child: GSYRivePullAnimation(
-          pulledExtent: pulledExtent,
-          refreshTriggerPullDistance: iosRefreshHeight,
-          playAuto: refreshState == IOS.RefreshIndicatorMode.refresh,
+        // 8.2.3：手指停住后星光仍在变化，只重绘指示器。
+        child: RepaintBoundary(
+          child: GSYPulse(
+            playOnMount: true,
+            cue: switch (_userPull ? refreshState : null) {
+              IOS.RefreshIndicatorMode.armed => PulseCue.armed,
+              IOS.RefreshIndicatorMode.refresh => PulseCue.refresh,
+              _ => null,
+            },
+            child: GSYRivePullAnimation(
+              pulledExtent: pulledExtent,
+              refreshTriggerPullDistance: iosRefreshHeight,
+              playAuto: refreshState == IOS.RefreshIndicatorMode.refresh,
+            ),
+          ),
         ),
       ),
     );

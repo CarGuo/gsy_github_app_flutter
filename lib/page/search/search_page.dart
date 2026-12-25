@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/repositories/data_result.dart';
@@ -42,6 +43,7 @@ class _SearchPageState extends State<SearchPage>
         AutomaticKeepAliveClientMixin<SearchPage>,
         GSYListState<SearchPage>,
         SingleTickerProviderStateMixin {
+  final _searchPulse = GlobalKey<GSYPulseState>();
   final SearchBLoC searchBLoC = SearchBLoC();
 
   SearchRequest? _submittedRequest;
@@ -228,6 +230,9 @@ class _SearchPageState extends State<SearchPage>
   }
 
   _search() {
+    if (searchBLoC.textEditingController.text.trim().isNotEmpty) {
+      GSYPulse.play(context, PulseCue.search, target: _searchPulse.currentState);
+    }
     _resolveSelectIndex();
     // History persistence stays in SearchBLoC; this existing delayed reload is
     // independent of request ownership and checks mounted in _loadHistory.
@@ -406,7 +411,10 @@ class _SearchPageState extends State<SearchPage>
               });
             },
           ),
-          title: Text(context.l10n.search_title),
+          title: GSYPulse(
+            key: _searchPulse,
+            child: Text(context.l10n.search_title),
+          ),
           bottom: SearchBottom(
               textEditingController: searchBLoC.textEditingController,
               onSubmitted: (_) {

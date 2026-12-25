@@ -51,6 +51,9 @@ Flutter 3.50 已弃用 SDK 中的 Material 和 Cupertino 入口。应用和测�
 
 在 `pubspec.yaml` 统一维护版本名与构建号，如 `8.2.0+73`。Android 与 iOS 均读取这两个值。
 本地开发使用 `lib/main.dart`，发布包使用 `lib/main_prod.dart` 关闭调试标签，两个入口共用 Rive 初始化。
+
+8.2.3 引入 `audioplayers` 播放本地短音，首次更新依赖后需要完整重建 App。正常构建直接使用已导出的资源。仅调整反馈时需要 [Pulse Kit 导出步骤](../../tool/pulse/README.md) 或 [Rive 画板生成步骤](flare-rive-migration.md#重建下拉地球)。
+
 发布时，使用与版本名一致的附注标签，把面向用户的更新说明写入标签消息。
 [CI](../../.github/workflows/ci.yml) 校验标签，执行静态检查、全量测试和 arm64 构建，
 成功后将同一次构建的 `build/app/outputs/flutter-apk/app-release.apk` 上传至 GitHub Release。

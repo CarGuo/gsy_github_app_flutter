@@ -122,6 +122,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get home_vibration => '震动反馈';
 
   @override
+  String get home_pulse => '音效与动效';
+
+  @override
+  String get home_pulse_prompt_title => '开启音效与动效？';
+
+  @override
+  String get home_pulse_prompt_body =>
+      '切换标签、下拉刷新或点赞时，会有轻快的提示音和短动画。你可以随时在首页侧边栏调整。';
+
+  @override
+  String get home_pulse_keep_off => '保持关闭';
+
+  @override
+  String get home_pulse_enable => '开启';
+
+  @override
   String get home_change_grey => '灰度模式';
 
   @override

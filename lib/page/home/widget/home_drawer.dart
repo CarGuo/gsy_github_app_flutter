@@ -16,6 +16,7 @@ import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
 import 'package:gsy_github_app_flutter/common/utils/navigator_utils.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_flex_button.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 /// 主页drawer
@@ -212,10 +213,29 @@ class HomeDrawer extends StatelessWidget {
                                 ref
                                     .read(appVibrationStateProvider.notifier)
                                     .changeVibration(value);
+                                GSYPulse.play(context, PulseCue.toggle);
+                              },
+                            ),
+                            Consumer(
+                              builder: (context, ref, _) {
+                                final enabled = ref.watch(appPulseStateProvider);
+                                return SwitchListTile(
+                                  value: enabled,
+                                  title: GSYPulse(
+                                    cue: enabled ? PulseCue.enable : null,
+                                    child: Text(
+                                      context.l10n.home_pulse,
+                                      style: GSYConstant.normalText,
+                                    ),
+                                  ),
+                                  onChanged: (value) => ref
+                                      .read(appPulseStateProvider.notifier)
+                                      .change(value),
+                                );
                               },
                             ),
                             // P2 §2 Master-Detail：把"大屏是否强制走全屏 detail"
-                            // 作为用户级偏好，紧跟 vibration 摆位。开关翻转直接
+                            // 作为用户级偏好。开关翻转直接
                             // 调 provider.change() → 内部同步 SharedPreferences +
                             // GSYAdaptiveNavigation.setForceFullScreenDetail，
                             // 下一次 openDetail 立刻按新值决策，不需要重启。
@@ -245,6 +265,7 @@ class HomeDrawer extends StatelessWidget {
                                             appForceFullScreenDetailStateProvider
                                                 .notifier)
                                         .change(value);
+                                    GSYPulse.play(context, PulseCue.toggle);
                                   },
                                 );
                               },
@@ -258,6 +279,7 @@ class HomeDrawer extends StatelessWidget {
                                 ref
                                     .read(appGrepStateProvider.notifier)
                                     .changeGrey();
+                                GSYPulse.play(context, PulseCue.toggle);
                               },
                             ),
                             ListTile(

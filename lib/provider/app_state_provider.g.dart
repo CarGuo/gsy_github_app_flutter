@@ -61,6 +61,64 @@ abstract class _$AppVibrationState extends $Notifier<bool> {
   }
 }
 
+/// 8.2.3：默认静音。只在用户主动交互时创建播放器，恢复偏好不试听。
+
+@ProviderFor(AppPulseState)
+final appPulseStateProvider = AppPulseStateProvider._();
+
+/// 8.2.3：默认静音。只在用户主动交互时创建播放器，恢复偏好不试听。
+final class AppPulseStateProvider
+    extends $NotifierProvider<AppPulseState, bool> {
+  /// 8.2.3：默认静音。只在用户主动交互时创建播放器，恢复偏好不试听。
+  AppPulseStateProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'appPulseStateProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$appPulseStateHash();
+
+  @$internal
+  @override
+  AppPulseState create() => AppPulseState();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$appPulseStateHash() => r'be5f6d11a01327a04dfb4393115c3949276b7014';
+
+/// 8.2.3：默认静音。只在用户主动交互时创建播放器，恢复偏好不试听。
+
+abstract class _$AppPulseState extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// 大屏用户偏好：强制走全屏 detail（关闭 Master-Detail 双栏）。
 ///
 /// - 存储：[Config.FORCE_FULL_SCREEN_DETAIL] 走 [LocalStorage]（SharedPreferences）

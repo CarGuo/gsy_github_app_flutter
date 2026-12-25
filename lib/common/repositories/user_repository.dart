@@ -174,6 +174,9 @@ class UserRepository {
         .read(appVibrationStateProvider.notifier)
         .changeVibration(enable, save: false);
 
+    final pulse = await LocalStorage.get(Config.PULSE_ENABLE);
+    ref.read(appPulseStateProvider.notifier).change(pulse == "true", save: false);
+
     ///强制全屏 detail（P2 §2 大屏 Master-Detail 用户偏好）
     /// - 默认为 false（走双栏）
     /// - 只有明确存过 "true" 才启用，避免历史用户未设置时被误命中

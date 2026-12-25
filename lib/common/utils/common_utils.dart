@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gsy_github_app_flutter/common/config/config.dart';
@@ -249,7 +250,9 @@ class CommonUtils {
 
   static copy(String? data, BuildContext context) {
     if (data != null) {
-      Clipboard.setData(ClipboardData(text: data));
+      Clipboard.setData(ClipboardData(text: data)).then((_) {
+        if (context.mounted) GSYPulse.play(context, PulseCue.success);
+      });
       showToast(context.l10n.option_share_copy_success);
     }
   }
@@ -459,6 +462,7 @@ class CommonUtils {
                       text: commitMaps![index],
                       textColor: GSYColors.white,
                       onPress: () {
+                        GSYPulse.play(context, PulseCue.toggle);
                         Navigator.pop(context);
                         onTap(index);
                       },
@@ -477,7 +481,8 @@ class CommonUtils {
         builder: (BuildContext context) {
           return AlertDialog(
             title: Text(context.l10n.app_version_title),
-            content: Text(contentMsg),
+            // 8.2.3：仅让长更新说明滚动，保留标题和操作按钮，短说明按内容收缩。
+            content: SingleChildScrollView(child: Text(contentMsg)),
             actions: <Widget>[
               TextButton(
                   onPressed: () {

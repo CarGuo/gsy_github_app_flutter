@@ -6,7 +6,7 @@
 
 ## 应用内改动
 
-- `static/file/loading_world_now.riv`：实际用于下拉刷新的 `Earth Moving`。
+- `static/file/loading_world_now.riv` 保留原版 `Earth Moving` 海岸线和月球轨迹。8.2.3 加入球面明暗、大气层和晨光，独立的 `Starlight` 时间线让手指停留时星光仍在变化。系统减少动态效果时停用自动播放。
 - `static/file/Space-Demo.riv`、`flare_flutter_logo_.riv`：替换已有备用素材，保留原动画名称。
 - `GSYRivePullAnimation` / `GSYRivePullPainter`：沿用原下拉距离 ×0.6、阈值分支、平方进度及刷新时 2 倍速；用 Flutter Renderer、cover / topCenter，并保留组件边界裁剪。
 - 删除两个旧 Flare 控制器与 Flare git 依赖。旧原件由独立仓库 `sources/` 保存，GSY 不再打包 `.flr`。
@@ -27,9 +27,21 @@ python3 -m unittest -v test_conversion
 python3 build.py --rive /path/to/rive
 ```
 
-然后把 `demo/assets/` 中三个 `.riv` 同步至 GSY `static/file/`，核对
+仅把 `demo/assets/` 中的 Space 和 Logo 两个备用素材同步至 GSY `static/file/`，核对
 `evidence/artifact-hashes.json`。转换和运行时精度限制见独立仓库的
 [VALIDATION.md](https://github.com/CarGuo/OldFlareToRive/blob/main/docs/VALIDATION.md)。
+
+### 重建下拉地球
+
+GSY 已打包最终画板。修改光照或星空时，在 GSY 根目录用 Python 3.10+ 和 Rive CLI 1.0.2 执行以下命令。源文件来自 [OldFlareToRive 的原始迁移工程](https://github.com/CarGuo/OldFlareToRive/blob/8769d7b1de63c41350b05cec2d652573dc3e5a30/projects/loading_world/scene.rml)，与两个备用素材分开维护。
+
+```sh
+python3 tool/rive/orbit.py ../OldFlareToRive/projects/loading_world/scene.rml
+rive build/orbit --advance=3.6s --screenshot=build/orbit/preview.png
+rive build/orbit --bench=360
+```
+
+脚本核对原始画板指纹，在 `build/orbit/` 建立可预览工程，验证通过后才更新 `static/file/loading_world_now.riv`。原版和新版的光照不同，历史像素对比仅适用于 2026-09 的原始转换。下拉越线与松手的反馈由 [Pulse Kit 项目](../../tool/pulse/README.md) 生成，自动刷新不触发提示音。
 
 ## GSY 运行时冒烟
 

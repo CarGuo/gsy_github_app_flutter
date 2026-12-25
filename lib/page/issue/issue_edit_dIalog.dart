@@ -3,6 +3,7 @@ import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_card_item.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_input_widget.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 
 /// issue 编辑输入框
 /// Created by guoshuyu
@@ -156,9 +157,13 @@ class _IssueEditDialogState extends State<IssueEditDialog> {
                             bottom: 15.0,
                           ),
                           child: Center(
-                            child: Text(
-                              widget.dialogTitle,
-                              style: GSYConstant.normalTextBold,
+                            child: GSYPulse(
+                              cue: PulseCue.open,
+                              playOnMount: true,
+                              child: Text(
+                                widget.dialogTitle,
+                                style: GSYConstant.normalTextBold,
+                              ),
                             ),
                           ),
                         ),

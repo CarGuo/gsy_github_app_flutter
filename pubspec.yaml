@@ -1,7 +1,7 @@
 name: gsy_github_app_flutter
 description: Github Application
 publish_to: none
-version: 8.2.2+75
+version: 8.2.3+76
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -48,6 +48,7 @@ dependencies:
   #bezier: ^1.1.5
 
   rive: 0.14.11
+  audioplayers: 6.6.0
   # 固定版本
   easy_refresh: 4.0.0
   signals: 6.3.1
@@ -174,6 +175,7 @@ flutter:
   assets:
     - static/images/
     - static/file/
+    - static/audio/
 
   fonts:
     - family: wxcIconFont

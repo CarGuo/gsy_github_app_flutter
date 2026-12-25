@@ -1,0 +1,92 @@
+{
+  "schema": "pulse/checks-1",
+  "cases": [
+    {
+      "steps": [
+        {
+          "node": "enable",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "tab",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "armed",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "refresh",
+          "page": "controls",
+          "action": "drag",
+          "hits": 0,
+          "audible": false,
+          "dx": 0,
+          "dy": 0.07,
+          "y": 0.22
+        },
+        {
+          "node": "refresh",
+          "page": "controls",
+          "action": "drag",
+          "hits": 1,
+          "audible": true,
+          "dx": 0,
+          "dy": 0.66,
+          "y": 0.22
+        },
+        {
+          "node": "star",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "open",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "toggle",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "success",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "reaction",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "search",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        }
+      ]
+    }
+  ]
+}

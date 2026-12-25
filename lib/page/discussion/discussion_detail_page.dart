@@ -12,6 +12,7 @@ import 'package:gsy_github_app_flutter/page/discussion/reaction_groups.dart';
 import 'package:gsy_github_app_flutter/page/discussion/release_footer.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_card_item.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_icon_text.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_title_bar.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_user_icon_widget.dart';
 import 'package:gsy_github_app_flutter/widget/markdown/gsy_markdown_widget.dart';
@@ -86,6 +87,8 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
   /// 前被连点多次；同时也让 chip 显示 loading 视觉（本轮先不加 spinner，
   /// 只做 guard）。
   final Set<String> _reactionInflight = <String>{};
+
+  final _replyPulse = GlobalKey<GSYPulseState>();
 
   @override
   void initState() {
@@ -998,6 +1001,7 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
     String content, {
     required bool add,
     required bool isBody,
+    GSYPulseState? target,
   }) async {
     if (_reactionInflight.contains(subjectId)) return;
     final l = context.l10n;
@@ -1044,6 +1048,11 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
             isBody: isBody);
         _reactionInflight.remove(subjectId);
       });
+      // 8.2.3：只在服务端确认目标后反馈，避免乐观更新和回滚重复触发。
+      if (subject?['id'] == subjectId) {
+        GSYPulse.play(context, add ? PulseCue.reaction : PulseCue.toggle,
+            target: target);
+      }
     } catch (e, s) {
       if (!mounted) return;
       talker.warning(
@@ -1189,39 +1198,45 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
     final Color background = selected
         ? theme.primaryColor.withValues(alpha: 0.08)
         : Colors.transparent;
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: l.discussion_reaction_a11y(_reactionA11yLabel(context, r.content),
-          r.count),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => _toggleReaction(subjectId, r.content,
-            add: !selected, isBody: isBody),
-        onLongPress: () => _openReactionPicker(
-            subjectId, _reactionsForSubject(subjectId, isBody: isBody),
-            isBody: isBody),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: background,
+    return GSYPulse(
+      key: ValueKey((subjectId, r.content)),
+      child: Builder(
+        builder: (chip) => Semantics(
+          button: true,
+          selected: selected,
+          label: l.discussion_reaction_a11y(_reactionA11yLabel(context, r.content),
+              r.count),
+          child: InkWell(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: borderColor, width: 0.5),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(r.emoji, style: const TextStyle(fontSize: 14)),
-              const SizedBox(width: 4),
-              Text('${r.count}',
-                  style: GSYConstant.smallSubLightText.copyWith(
-                    color: selected
-                        ? theme.primaryColor
-                        : theme.textTheme.bodySmall?.color,
-                    fontWeight:
-                        selected ? FontWeight.w600 : FontWeight.normal,
-                  )),
-            ],
+            onTap: () => _toggleReaction(subjectId, r.content,
+                add: !selected, isBody: isBody,
+                target: chip.findAncestorStateOfType<GSYPulseState>()),
+            onLongPress: () => _openReactionPicker(
+                subjectId, _reactionsForSubject(subjectId, isBody: isBody),
+                isBody: isBody),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: background,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor, width: 0.5),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(r.emoji, style: const TextStyle(fontSize: 14)),
+                  const SizedBox(width: 4),
+                  Text('${r.count}',
+                      style: GSYConstant.smallSubLightText.copyWith(
+                        color: selected
+                            ? theme.primaryColor
+                            : theme.textTheme.bodySmall?.color,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.normal,
+                      )),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -1345,8 +1360,11 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
     return <Widget>[
       TextButton(
         onPressed: _replyDiscussion,
-        child: Text(context.l10n.discussion_reply,
-            style: GSYConstant.smallText),
+        child: GSYPulse(
+          key: _replyPulse,
+          child: Text(context.l10n.discussion_reply,
+              style: GSYConstant.smallText),
+        ),
       ),
     ];
   }
@@ -1460,6 +1478,9 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
         // mutation 没回 comment（理论不发生），或评论未拉全（hasNextPage=true，
         // 乐观 append 会导致 loadMore 重复）——退化为整页重拉兜底
         _load();
+      }
+      if (newComment?['id'] is String) {
+        GSYPulse.play(context, PulseCue.success, target: _replyPulse.currentState);
       }
     } catch (e, s) {
       if (!mounted) {

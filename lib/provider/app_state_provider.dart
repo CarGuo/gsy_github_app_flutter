@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gsy_github_app_flutter/common/config/config.dart';
+import 'package:gsy_github_app_flutter/common/feedback/pulse_player.dart';
 import 'package:gsy_github_app_flutter/common/local/local_storage.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_adaptive_shell.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
@@ -32,6 +33,31 @@ class AppVibrationState extends _$AppVibrationState {
     if (save) {
       LocalStorage.save(Config.VIBRATION_ENABLE, enable.toString());
     }
+  }
+}
+
+/// 8.2.3：默认静音。只在用户主动交互时创建播放器，恢复偏好不试听。
+@Riverpod(keepAlive: true)
+class AppPulseState extends _$AppPulseState {
+  PulsePlayer? _player;
+
+  @override
+  bool build() {
+    ref.onDispose(() {
+      _player?.dispose();
+      _player = null;
+    });
+    return false;
+  }
+
+  void change(bool enable, {bool save = true}) {
+    state = enable;
+    if (!enable) _player?.stop();
+    if (save) LocalStorage.save(Config.PULSE_ENABLE, enable.toString());
+  }
+
+  void play(PulseCue cue) {
+    if (state) (_player ??= PulsePlayer()).play(cue);
   }
 }
 

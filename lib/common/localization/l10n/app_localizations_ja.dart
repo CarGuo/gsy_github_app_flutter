@@ -122,6 +122,22 @@ class AppLocalizationsJa extends AppLocalizations {
   String get home_vibration => '振動フィードバック';
 
   @override
+  String get home_pulse => '効果音とモーション';
+
+  @override
+  String get home_pulse_prompt_title => '効果音とモーションをオンにしますか？';
+
+  @override
+  String get home_pulse_prompt_body =>
+      'タブの切り替え、引っ張って更新、リアクションなどの操作に、短い効果音とアニメーションが付きます。ホームのサイドバーでいつでも変更できます。';
+
+  @override
+  String get home_pulse_keep_off => 'オフのまま';
+
+  @override
+  String get home_pulse_enable => 'オンにする';
+
+  @override
   String get home_change_grey => 'グレースケール';
 
   @override

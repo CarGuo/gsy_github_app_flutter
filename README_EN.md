@@ -128,6 +128,18 @@
 
 * [If cloning is too slow, you can try downloading from the Gitee address](https://gitee.com/CarGuo/GSYGithubAppFlutter)
 
+### Pull to refresh and interaction feedback
+
+Pull down slowly on the Feed tab to rotate the Earth and Moon. Hold still and the stars keep twinkling. With feedback enabled, a soft tick marks the refresh threshold. Release to hear a short note from a xiao, a Chinese bamboo flute. Short pulls and automatic refreshes stay silent.
+
+<img src="./docs/images/dynamic-earth.png" width="420" alt="Sunrise over Earth, the Moon and stars in the pull-to-refresh header"/>
+
+On your first visit to the home screen, choose whether to enable **Sound and motion**. The app stays silent until you opt in. Change your preference anytime in the sidebar, just below the independent **Vibration** switch. Switching tabs, searching, starring a repository and adding a reaction each have distinct feedback. Long release notes scroll within the update dialog while the title and buttons stay visible.
+
+<img src="./docs/images/pulse-en.png" width="320" alt="Separate Vibration and Sound and motion switches in the home sidebar"/>
+
+Use [Rive CLI](./docs/03-runbooks/flare-rive-migration.md#重建下拉地球) to adjust the lighting and [Pulse Kit](./tool/pulse/README.md) to edit, audition and test the ten feedback scenes. Normal builds use the exported assets.
+
 ### Example Images
 
 ![](./ios.gif)

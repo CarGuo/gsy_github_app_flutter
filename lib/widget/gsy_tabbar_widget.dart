@@ -4,6 +4,7 @@ import 'package:gsy_github_app_flutter/common/style/gsy_adaptive_shell.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/common/telemetry/performance_telemetry.dart';
 import 'package:gsy_github_app_flutter/provider/app_state_provider.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_tabs.dart' as GSYTab;
 
 ///支持顶部和顶部的TabBar控件
@@ -222,14 +223,26 @@ class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
     }
   }
 
+  // 8.2.3：点按与横滑共用切换入口，重复选中不重播。Rail 保留原生选中动画。
+  void _selectTab(int index) {
+    setState(() => _index = index);
+    _tabController!.animateTo(index);
+    if (widget.type == TabType.top || _useRail) {
+      GSYPulse.play(context, PulseCue.tab);
+    }
+  }
+
+  bool get _useRail =>
+      widget.type == TabType.bottom &&
+      widget.railDestinations != null &&
+      widget.railDestinations!.length == widget.tabItems!.length &&
+      GSYAdaptiveNavigation.instance.shouldUseRail(context);
+
   _navigationPageChanged(index) {
     if (_index == index) {
       return;
     }
-    setState(() {
-      _index = index;
-    });
-    _tabController!.animateTo(index);
+    _selectTab(index);
     // M2 修复（reviewer 2026-09-02）：切 master tab 时把 detail 内嵌栈弹到根，
     // 避免"Trend 打开仓库 A → 切 Dynamic tab，右列仍显示 A 仓库详情"这种
     // 跨 tab 语义错位。popDetailToRoot 在单栏下（detailNavigatorKey 未挂载）
@@ -254,10 +267,7 @@ class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
     if (_index == index) {
       return;
     }
-    setState(() {
-      _index = index;
-    });
-    _tabController!.animateTo(index);
+    _selectTab(index);
     // M2 修复（reviewer 2026-09-02）：与 _navigationPageChanged 对称，
     // 覆盖"用户 tap rail / 底部 tab"这条路径的 detail 清栈。
     // 顺序订正（reviewer 2026-09-03）：把 popDetailToRoot 放到
@@ -340,9 +350,6 @@ class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
     // 用 Material 3 window size class：非 compact 就切 rail。
     // 想换 5 档断点 / 平台策略只需要 setDelegate 一行代码，本文件不必再改。
     final adaptiveNav = GSYAdaptiveNavigation.instance;
-    final bool useRail = widget.railDestinations != null &&
-        widget.railDestinations!.length == widget.tabItems!.length &&
-        adaptiveNav.shouldUseRail(context);
 
     // P1 阶段只切换导航容器（Rail vs BottomTabBar），
     // 卡片限宽推迟到 P2 逐页处理：直接对整 tabView 限宽会
@@ -353,7 +360,7 @@ class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
       children: widget.tabViews!,
     );
 
-    if (useRail) {
+    if (_useRail) {
       // medium / expanded 尺寸走 rail：
       // 具体 rail 长什么样、要不要 scroll 兜底、图标高亮色如何配都在 delegate 里，
       // 本 widget 只负责外层 Scaffold + Row 拼装 + tab/pageview 联动，
@@ -453,7 +460,10 @@ class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
               //TabBar导航标签，底部导航放到Scaffold的bottomNavigationBar中
               controller: _tabController,
               //配置控制器
-              tabs: widget.tabItems!,
+              tabs: [
+                for (final (i, tab) in widget.tabItems!.indexed)
+                  GSYPulse(cue: _index == i ? PulseCue.tab : null, child: tab),
+              ],
               indicatorColor: widget.indicatorColor,
               onDoubleTap: _navigationDoubleTapClick,
               onTap: _navigationTapClick, //tab标签的下划线颜色

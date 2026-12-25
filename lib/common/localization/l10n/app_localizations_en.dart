@@ -129,6 +129,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get home_vibration => 'Vibration';
 
   @override
+  String get home_pulse => 'Sound and motion';
+
+  @override
+  String get home_pulse_prompt_title => 'Turn on sound and motion?';
+
+  @override
+  String get home_pulse_prompt_body =>
+      'Hear a brief sound and see a subtle animation when you switch tabs, pull to refresh, or react. You can change this anytime in the home sidebar.';
+
+  @override
+  String get home_pulse_keep_off => 'Keep off';
+
+  @override
+  String get home_pulse_enable => 'Turn on';
+
+  @override
   String get home_change_grey => 'Grey';
 
   @override

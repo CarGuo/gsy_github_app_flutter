@@ -19,6 +19,7 @@ class Config {
   static const THEME_COLOR = "theme-color";
   static const LOCALE = "locale";
   static const VIBRATION_ENABLE = "vibration-enable";
+  static const PULSE_ENABLE = "pulse-enable";
 
   /// 大屏用户偏好：强制走全屏 detail（关闭 Master-Detail 双栏）。
   ///

@@ -13,6 +13,7 @@ import 'package:gsy_github_app_flutter/model/repository_ql.dart';
 import 'package:gsy_github_app_flutter/page/repos/provider/repos_detail_provider.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_event_group_item.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_event_item.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_icon_text.dart';
 import 'package:gsy_github_app_flutter/widget/pull/nested/gsy_nested_pull_load_widget.dart';
 import 'package:gsy_github_app_flutter/widget/pull/nested/gsy_sliver_header_delegate.dart';
@@ -40,6 +41,9 @@ class ReposDetailInfoPageState extends State<ReposDetailInfoPage>
         TickerProviderStateMixin {
   ///滑动监听
   final ScrollController scrollController = ScrollController();
+
+  final _starPulse = GlobalKey<GSYPulseState>();
+  final _watchPulse = GlobalKey<GSYPulseState>();
 
   ///当前显示tab
   int selectIndex = 0;
@@ -142,36 +146,45 @@ class ReposDetailInfoPageState extends State<ReposDetailInfoPage>
     List<Widget> bottomWidget = (provider.bottomModel == null)
         ? []
         : <Widget>[
-            /// star
-            _renderBottomItem(
-              provider.bottomModel!.starText,
-              provider.bottomModel!.starIcon,
-              () async {
-                final result = await CommonUtils.runWithLoading(
-                  context,
-                  () => provider.doRepositoryStarRequest(),
-                );
-                if (result != null && result.result) {
-                  if (!mounted) return;
-                  showRefreshLoading();
-                }
-              },
+            // 8.2.3：仅用户加星成功时反馈，初次拉取、取消或失败均静音。
+            GSYPulse(
+              key: _starPulse,
+              child: _renderBottomItem(
+                provider.bottomModel!.starText,
+                provider.bottomModel!.starIcon,
+                () async {
+                  final adding = provider.repository?.isStared == false;
+                  final result = await CommonUtils.runWithLoading(
+                    context,
+                    () => provider.doRepositoryStarRequest(),
+                  );
+                  if (result != null && result.result) {
+                    if (!mounted) return;
+                    if (adding) _starPulse.currentState?.play(PulseCue.star);
+                    showRefreshLoading();
+                  }
+                },
+              ),
             ),
 
-            /// watch
-            _renderBottomItem(
-              provider.bottomModel!.watchText,
-              provider.bottomModel!.watchIcon,
-              () async {
-                final result = await CommonUtils.runWithLoading(
-                  context,
-                  () => provider.doRepositoryWatchRequest(),
-                );
-                if (result != null && result.result) {
-                  if (!mounted) return;
-                  showRefreshLoading();
-                }
-              },
+            // 8.2.3：关注和取消关注共用切换反馈，刷新重新拉取状态时不重播。
+            GSYPulse(
+              key: _watchPulse,
+              child: _renderBottomItem(
+                provider.bottomModel!.watchText,
+                provider.bottomModel!.watchIcon,
+                () async {
+                  final result = await CommonUtils.runWithLoading(
+                    context,
+                    () => provider.doRepositoryWatchRequest(),
+                  );
+                  if (result != null && result.result) {
+                    if (!mounted) return;
+                    _watchPulse.currentState?.play(PulseCue.toggle);
+                    showRefreshLoading();
+                  }
+                },
+              ),
             ),
 
             ///fork

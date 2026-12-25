@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_adaptive_shell.dart';
 import 'package:gsy_github_app_flutter/model/common_list_datatype.dart';
@@ -436,6 +437,8 @@ class NavigatorUtils {
     // 写成 route settings.name 会得到 `'release/null/null'` 这种脏 key，
     // 反过来污染 talker / observer / 埋点。这里做一次基线兜底，把 `/null`
     // 段替换成 `/-`，caller 无需改签名（reviewer N3，2026-09-03）。
+    // 8.2.3：只在入口触发。折叠姿态迁移时重放 builder 不会再播。
+    GSYPulse.play(context, PulseCue.open);
     final sanitizedRouteName = routeName.replaceAll('/null', '/-');
     final adaptiveNav = GSYAdaptiveNavigation.instance;
     // 统一包一层 pageContainer（禁字体缩放 + 抑制 overscroll），保持与旧签名

@@ -122,6 +122,22 @@ class AppLocalizationsKo extends AppLocalizations {
   String get home_vibration => '진동 피드백';
 
   @override
+  String get home_pulse => '효과음 및 모션';
+
+  @override
+  String get home_pulse_prompt_title => '효과음과 모션을 켤까요?';
+
+  @override
+  String get home_pulse_prompt_body =>
+      '탭을 전환하거나 아래로 당겨 새로고침할 때, 또는 반응을 남길 때 짧은 효과음과 애니메이션이 나옵니다. 홈 화면의 사이드바에서 언제든지 변경할 수 있습니다.';
+
+  @override
+  String get home_pulse_keep_off => '끄기 유지';
+
+  @override
+  String get home_pulse_enable => '켜기';
+
+  @override
   String get home_change_grey => '그레이스케일';
 
   @override

@@ -14,6 +14,7 @@ import 'package:gsy_github_app_flutter/page/repos/provider/repos_detail_provider
 import 'package:gsy_github_app_flutter/page/repos/provider/repos_network_provider.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_bottom_action_bar.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_common_option_widget.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_tabbar_widget.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_title_bar.dart';
 import 'package:provider/provider.dart';
@@ -204,6 +205,7 @@ class _RepositoryDetailPageState extends State<RepositoryDetailPage>
           issueListKey.currentState!.showRefreshLoading();
         }
         Navigator.pop(context);
+        GSYPulse.play(context, PulseCue.success);
       }
     },
         needTitle: true,

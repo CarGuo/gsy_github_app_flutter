@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:android_intent_plus/android_intent.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
+import 'package:gsy_github_app_flutter/common/repositories/repos_repository.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_adaptive_shell.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/common/utils/navigator_utils.dart';
@@ -12,6 +13,7 @@ import 'package:gsy_github_app_flutter/page/trend/trend_page.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_tabbar_widget.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_title_bar.dart';
 import 'package:gsy_github_app_flutter/page/home/widget/home_drawer.dart';
+import 'package:gsy_github_app_flutter/page/home/widget/pulse_prompt.dart';
 import 'package:lottie/lottie.dart';
 
 /// 主页
@@ -32,6 +34,17 @@ class _HomePageState extends State<HomePage> {
   final GlobalKey<MyPageState> myKey = GlobalKey();
   final GlobalKey rightKey = GlobalKey();
 
+  @override
+  void initState() {
+    super.initState();
+    // 8.2.3：首页统一安排启动弹窗，避免动态页重建后重复检查更新或盖住首次选择。
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await showPulsePromptIfNeeded(context);
+      if (mounted) ReposRepository.getNewsVersion(context, false);
+    });
+  }
+
   /// 不退出
   _dialogExitApp(BuildContext context) async {
     ///如果是 android 回到桌面
@@ -48,7 +61,16 @@ class _HomePageState extends State<HomePage> {
     return Tab(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[Icon(icon, size: 16.0), Text(text)],
+        children: <Widget>[
+          Icon(icon, size: 16.0),
+          // 8.2.3：窄屏下日语等长标签换行会挤出底栏。只缩放单行文字，保留图标尺寸。
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(text, maxLines: 1, softWrap: false),
+            ),
+          ),
+        ],
       ),
     );
   }
