@@ -76,7 +76,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(readyForUpdate, isTrue);
       expect(find.byType(AlertDialog), findsNothing);
-      expect(recorder.cues, enable ? [PulseCue.enable] : isEmpty);
+      expect(
+        recorder.cues,
+        enable ? [PulseCue.refresh, PulseCue.enable] : isEmpty,
+      );
+      expect(
+        recorder.cues.where((cue) => cue.hasAudio),
+        enable ? [PulseCue.refresh] : isEmpty,
+      );
       expect(tester.container().read(appPulseStateProvider), enable);
       expect(await LocalStorage.get(Config.PULSE_ENABLE), enable.toString());
 
@@ -87,6 +94,20 @@ void main() {
       expect(recorder.cues, isEmpty);
     });
   }
+
+  testWidgets('开启后离开弹窗依然可以播放，重复设置和恢复偏好不会重播试听', (tester) async {
+    await enterHome(tester);
+    await tester.tap(find.text(l10n.home_pulse_enable));
+    await tester.pumpAndSettle();
+    recorder.change(true);
+    recorder.change(true, save: false);
+    await tester.pump(const Duration(seconds: 1));
+    GSYPulse.play(tester.element(find.byType(Scaffold)), PulseCue.star);
+    expect(recorder.cues.where((cue) => cue.hasAudio), [
+      PulseCue.refresh,
+      PulseCue.star,
+    ]);
+  });
 
   testWidgets('返回键退出不写偏好，仍保持静音，下次进入时允许重新选择', (tester) async {
     await enterHome(tester);

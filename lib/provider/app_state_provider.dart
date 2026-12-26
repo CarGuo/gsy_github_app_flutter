@@ -51,9 +51,18 @@ class AppPulseState extends _$AppPulseState {
   }
 
   void change(bool enable, {bool save = true}) {
+    // 8.2.6：仅在用户主动从关切到开时试听一次。首次弹窗和侧栏
+    // 共用刷新提示音，控件本身的 enable 节点只负责动效。
+    final preview = save && enable && !state;
     state = enable;
     if (!enable) _player?.stop();
     if (save) LocalStorage.save(Config.PULSE_ENABLE, enable.toString());
+    if (preview) play(PulseCue.refresh);
+  }
+
+  void prepareRefresh({required bool withOutcomes}) {
+    if (!state) return;
+    (_player ??= PulsePlayer()).prepareRefresh(withOutcomes: withOutcomes);
   }
 
   void play(PulseCue cue) {

@@ -24,7 +24,9 @@ def add(parent, tag, **attrs):
     return ET.SubElement(parent, tag, {k: value(v) for k, v in attrs.items()})
 
 
-def gradient(shape, x, y, radius, stops, *, stroke=None):
+def gradient(shape, x, y, radius, inner, outer, *, stroke=None):
+    # 8.2.6: intermediate radial stops fragment on Maleoon 910 with Impeller.
+    # Use two endpoints per light and vary the radius of each falloff instead.
     paint = add(
         add(shape, "Fill") if stroke is None else add(shape, "Stroke", thickness=stroke),
         "RadialGradient",
@@ -33,7 +35,7 @@ def gradient(shape, x, y, radius, stops, *, stroke=None):
         endX=x + radius,
         endY=y,
     )
-    for pos, color in stops:
+    for pos, color in enumerate((inner, outer)):
         add(paint, "GradientStop", position=pos, colorValue=color)
 
 
@@ -45,7 +47,7 @@ def disk(parent, name, radius, **attrs):
 
 def glow(parent, x, y, radius, rgb, alpha, **attrs):
     shape = disk(parent, "Scattered light", radius, x=x, y=y, **attrs)
-    gradient(shape, 0, 0, radius, [(0, alpha + rgb), (1, "00" + rgb)])
+    gradient(shape, 0, 0, radius, alpha + rgb, "00" + rgb)
 
 
 def keyframes(animation, node, **properties):
@@ -73,6 +75,48 @@ def twinkle(sky, node, phase, frequency, minimum):
     keyframes(sky, node, opacity=frames)
 
 
+def lunar_rotation(board, sky, moon, cx, cy, radius):
+    # 8.2.6: the original strip of craters followed the finger-driven Earth
+    # track, so it froze on hold. Project the same paths on the running sky
+    # timeline, leaving the rim, crescent shadow and clipping mask stationary.
+    surface = moon.find("Node[@name='moon Pahar']")
+    earth = board.find("LinearAnimation[@name='Earth Moving']")
+    earth.remove(earth.find(f"KeyedObject[@objectId='{surface.get('id')}']"))
+    scale = 3
+    surface.attrib.update(
+        x=f"{cx - float(moon.get('x')):.4f}",
+        y=f"{cy - float(moon.get('y')):.4f}",
+        scaleX=str(scale),
+        scaleY=str(scale),
+    )
+    # Latitude and longitude of the eight original crater outlines.
+    locations = [
+        (36, -8), (-29, 56), (23, 81), (-21, 14),
+        (42, 155), (-44, -103), (9, -51), (-8, -159),
+    ]
+    for crater, (lat, lon) in zip(surface.findall("Shape"), locations, strict=True):
+        rim = max(abs(float(v.get("x"))) for v in crater.find("PointsPath"))
+        crater.remove(crater.find("Fill"))
+        gradient(crater, 0, 0, rim, "FFE8E9F0", "FF9EA5BA")
+        latitude = math.radians(lat)
+        y = math.sin(latitude)
+        crater.set("y", str(radius * y / scale))
+        frames = dict(x=[], rotation=[], scaleX=[], opacity=[])
+        for f in range(0, 361, 6):
+            angle = math.radians(lon - f)
+            x = math.cos(latitude) * math.sin(angle)
+            z = math.cos(latitude) * math.cos(angle)
+            # Orthographic projection compresses a circular crater along the
+            # radial axis. Fade the sliver as its center crosses the limb.
+            frames["x"].append((f, radius * x / scale))
+            frames["rotation"].append((f, math.atan2(y, x)))
+            frames["scaleX"].append((f, max(0.01, z)))
+            frames["opacity"].append((f, max(0, min(1, z / 0.2))))
+        for name, values in frames.items():
+            crater.set(name, str(values[0][1]))
+        keyframes(sky, crater, **frames)
+
+
 def horizon(board, front, back, water, cx, cy, r):
     # 8.2.4: Flutter scrubs these timelines independently of the looping sky.
     # Rotate the light, not the map or the circular mask that clips it.
@@ -87,22 +131,9 @@ def horizon(board, front, back, water, cx, cy, r):
 
     # Offset the scatter toward the sun. The globe masks its blue core, so
     # widening the atmosphere never washes out the green land underneath.
-    radius = 340
-    haze = disk(air, "Atmospheric haze", radius, y=-11, opacity=0.35)
-    gradient(
-        haze,
-        0,
-        0,
-        radius,
-        [
-            (0, "FF79ECFE"),
-            ((r - 11) / radius, "C561E4FF"),
-            ((r - 4) / radius, "7834C0F3"),
-            ((r + 9) / radius, "432B8BE4"),
-            ((r + 34) / radius, "1B216DD4"),
-            (1, "001C55A8"),
-        ],
-    )
+    haze = add(air, "Node", name="Atmospheric haze", y=-11, opacity=0.35)
+    glow(haze, 0, 0, 274, "7FF6FF", "FF")
+    glow(haze, 0, 0, 328, "2183ED", "B2")
     spread = [(0, 1), (60, 1.024)]
     keyframes(energy, haze, opacity=[(0, 0.35), (60, 1)], scaleX=spread, scaleY=spread)
 
@@ -114,7 +145,7 @@ def horizon(board, front, back, water, cx, cy, r):
         0,
         -r,
         126,
-        [(0, "FFFFF7CA"), (0.36, "DFFFFFE7"), (1, "006FEAFF")],
+        "FFFFF7CA", "006FEAFF",
         stroke=3.5,
     )
     glow(pulse, 0, -r, 102, "83EFFF", "89", scaleY=0.39)
@@ -138,52 +169,18 @@ def horizon(board, front, back, water, cx, cy, r):
     keyframes(
         energy, dawn, scaleX=[(0, 0.75), (60, 1.28)], opacity=[(0, 0.47), (60, 1)]
     )
-    rim = disk(globe, "Limb", r + 5, opacity=0.53)
-    gradient(
-        rim,
-        0,
-        0,
-        r + 5,
-        [
-            (0.37, "000A2F41"),
-            (0.70, "22092036"),
-            (0.89, "3B051531"),
-            (0.95, "261476A0"),
-            (0.968, "605BC9FA"),
-            (0.979, "BCC3FBFF"),
-            (0.986, "6255DDFD"),
-            (1, "003CABF2"),
-        ],
-    )
+    # Keep the narrow rim on the actual silhouette. The offset glow above
+    # moves with the light while the planet stays circular at every depth.
+    rim = disk(globe, "Limb", r, opacity=0.53)
+    gradient(rim, 0, -r, 2 * r, "FFC3FBFF", "2B56B9FE", stroke=2.5)
     keyframes(energy, rim, opacity=[(0, 0.53), (60, 0.92)])
-    gradient(
-        disk(globe, "Day and night", r),
-        0,
-        -188,
-        430,
-        [
-            (0, "5DFFFADE"),
-            (0.14, "24FFFFDC"),
-            (0.32, "00DAFFDF"),
-            (0.46, "18062D37"),
-            (0.60, "76042331"),
-            (0.73, "CD041421"),
-            (0.86, "F608101E"),
-            (1, "FF020710"),
-        ],
-    )
+    gradient(disk(globe, "Day and night", r), 0, -188, 430, "00FFFADE", "FF020710")
 
     # 8.2.4: World includes the hidden flat map. Keep Map clipped to Water,
     # but never let those coastlines punch holes back through the ocean.
     water.remove(water.find("ClippingShape"))
     water.remove(water.find("Fill"))
-    gradient(
-        water,
-        0,
-        -125,
-        354,
-        [(0, "FF417F90"), (0.42, "FF25506A"), (0.74, "FF1A2C40"), (1, "FF111C2A")],
-    )
+    gradient(water, 0, -125, 354, "FF417F90", "FF111C2A")
 
 
 def export_coastline(root):
@@ -220,8 +217,8 @@ def light(root):
     def source(name):
         return board.find(f".//*[@name='{name}']")
 
-    # Keep the original coastline, crater masks, pull timeline and all original
-    # transforms. The converted draw rules just chain shapes in document order.
+    # Keep the original coastline and crater masks. The converted draw rules
+    # just chain shapes in document order.
     for shape in board.iter("Shape"):
         for rule in shape.findall("DrawRules"):
             shape.remove(rule)
@@ -265,29 +262,14 @@ def light(root):
     back = add(orbit, "Node", name="Outer light")
     horizon(board, front, back, source("Water"), cx, cy, r)
 
-    mx, my = 864.5, 114.58
+    mx, my, mr = 864.5, 114.58, 62
+    lunar_rotation(board, sky, source("moon"), mx, my, mr)
     moon = add(front, "Node", name="Pearl", x=mx, y=my)
-    gradient(
-        disk(moon, "Lunar horizon", 62),
-        -26,
-        -29,
-        104,
-        [
-            (0, "88FFFFF0"),
-            (0.36, "00FFF8E5"),
-            (0.62, "1A585A68"),
-            (0.78, "7E424865"),
-            (0.92, "E5202B42"),
-            (1, "F5020C1A"),
-        ],
-    )
-    gradient(
-        disk(back, "Moon glow", 105, x=mx, y=my),
-        0,
-        0,
-        105,
-        [(0, "CCFFFFE3"), (0.58, "55FFF9D7"), (0.68, "20DBEEFF"), (1, "00BBD7FF")],
-    )
+    # A lit cap over the crater details and a separate shadow falling
+    # towards the far limb retain a rounded moon without a segmented ramp.
+    gradient(disk(moon, "Lunar horizon", mr), -31, -32, 111, "18FFF9E5", "EF162244")
+    glow(back, mx, my, 76, "FFF9D7", "DD")
+    glow(back, mx, my, 105, "BBD7FF", "75")
 
     # Preserve the small original stars, grouped by phase for cheap playback.
     stars = source("big").find("Node/Node")
@@ -341,9 +323,7 @@ def light(root):
 
     night = add(board, "Shape", name="Night")
     add(night, "Rectangle", x=512, y=384, width=3072, height=768)
-    gradient(
-        night, 555, 300, 530, [(0, "FF103344"), (0.6, "FF050F1A"), (1, "FF010408")]
-    )
+    gradient(night, 555, 300, 445, "FF103344", "FF010408")
 
 
 if __name__ == "__main__":

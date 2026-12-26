@@ -98,7 +98,10 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
-      expect(recorder.cues.skip(count), [if (expected != null) expected]);
+      expect(recorder.cues.skip(count), [
+        if (expected == PulseCue.enable) PulseCue.refresh,
+        if (expected != null) expected,
+      ]);
     }
 
     recorder.change(true, save: false);

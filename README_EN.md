@@ -130,11 +130,13 @@
 
 ### Pull to refresh and interaction feedback
 
-Pull down on the Feed tab to travel through a field of stars toward a rotating Earth. Hold still and watch the coastlines slip into shadow. The rim brightens at the refresh threshold. Release to see light sweep across the horizon. Short pulls, crossing the threshold and automatic refreshes stay silent.
+**8.2.6** fixes broken edges around the Moon and Earth’s glow on some Huawei phones. The animation below was captured on a Huawei HBN-AL00.
 
-<a href="./docs/images/dynamic-earth.png"><img src="./docs/images/dynamic-earth.webp" width="420" alt="Phone recording of the rotating Earth, a moving rim of light, the Moon and twinkling stars"/></a>
+Pull down on the Feed tab to travel through a field of stars toward Earth. Hold still to watch Earth and the Moon rotate. Coastlines slip into shadow, and craters narrow and disappear at the Moon’s edge. The rim brightens at the refresh threshold. Release to see light sweep across the horizon. Short pulls, crossing the threshold and automatic refreshes stay silent.
 
-On your first visit to the home screen, choose whether to enable **Sound and motion**. The app stays silent until you opt in. You can change this setting in the sidebar, just below the independent **Vibration** switch.
+<a href="./docs/images/dynamic-earth.png"><img src="./docs/images/dynamic-earth.webp" width="420" alt="Huawei phone capture of the rotating Earth, a moving rim of light, the Moon and twinkling stars"/></a>
+
+On your first visit to the home screen, choose whether to enable **Sound and motion**. The app stays silent until you opt in. You can change this setting in the sidebar, just below the independent **Vibration** switch. Turning sound on plays the [refresh sound](./static/audio/refresh.wav?raw=true) once. Reopening the app stays silent.
 
 <img src="./docs/images/pulse-en.png" width="320" alt="Separate Vibration and Sound and motion switches in the home sidebar"/>
 
@@ -146,7 +148,7 @@ Select a preview to hear the sound. Each animation shows the control in motion a
 | :---: | :---: | :---: | :---: |
 | <a href="./static/audio/newActivity.wav?raw=true"><img src="./docs/images/pulse-new-activity.webp" width="158" alt="The first card lifts and sparkles"/></a> | <a href="./static/audio/allRead.wav?raw=true"><img src="./docs/images/pulse-all-read.webp" width="158" alt="The icon dips and a check mark appears"/></a> | <a href="./static/audio/download.wav?raw=true"><img src="./docs/images/pulse-download.webp" width="158" alt="The download icon bounces and a check mark appears"/></a> | <a href="./static/audio/failure.wav?raw=true"><img src="./docs/images/pulse-failure.webp" width="158" alt="The control shakes gently"/></a> |
 
-- **Manual refresh** plays at most one sound when the result arrives. New activity lifts the first card and adds a sparkle and a soft chime. An unchanged feed gets a low pulse. Leave the tab during a refresh and the result stays silent, even when you return.
+- **Manual refresh** plays at most one sound when the result arrives. The rim lights up with the sound before the globe retracts. New activity lifts the first card and adds a sparkle and a soft chime. An unchanged feed gets a low pulse. Leave the tab during a refresh and the result stays silent, even when you return.
 - **Mark all as read** plays a confirmation only after unread notifications have been marked as read. Marking a single item stays silent.
 - **Save an image** by tapping Download in the preview and choosing a location in the system dialog. Once the file is saved, the icon bounces with a soft droplet sound. Canceling stays silent. The limit is 20 MiB per image.
 - **Failed actions** gently shake the control when refreshing, starring or unstarring, posting, replying, updating notifications or saving an image fails. Repeated failures play at most one sound per second.

@@ -70,4 +70,23 @@ void _motionTests() {
     expect((m.depth, m.light, m.longitude, m.flash), staticFrame);
     expect(m.flash, 1);
   });
+
+  test('刷新结果只增强一拍边光，球面位置和松手掠光不重置', () {
+    final result = pull(.72);
+    final baseline = pull(.72);
+    for (final m in [result, baseline]) {
+      m.update(.72, refreshing: true, armed: false, finishing: false);
+      m.advance(1, reduceMotion: false);
+    }
+    result.pulseLight();
+    result.advance(.084, reduceMotion: false);
+    baseline.advance(.084, reduceMotion: false);
+    expect(result.longitude, baseline.longitude);
+    expect(result.depth, baseline.depth);
+    expect(result.flash, 1);
+    expect(result.light, closeTo(baseline.light + .18, .00001));
+    result.advance(.084, reduceMotion: false);
+    baseline.advance(.084, reduceMotion: false);
+    expect(result.light, closeTo(baseline.light, .00001));
+  });
 }

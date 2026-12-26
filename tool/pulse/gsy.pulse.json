@@ -138,9 +138,9 @@
             "hold": 850,
             "layers": [
               {"type": "m", "event": "hit", "key": "pop", "at": 0, "mute": false, "ms": 450, "amount": 32, "curve": "out"},
-              {"type": "s", "event": "hit", "key": "upulse", "at": 0, "mute": false, "gain": 4, "pitch": 0, "cut": 0, "end": 100, "reverse": false},
-              {"type": "s", "event": "hit", "key": "uair", "at": 0, "mute": false, "gain": 3, "pitch": 0, "cut": 0, "end": 100, "reverse": false},
-              {"type": "s", "event": "hit", "key": "udust", "at": 20, "mute": false, "gain": 1, "pitch": 0, "cut": 0, "end": 100, "reverse": false}
+              {"type": "s", "event": "hit", "key": "upulse", "at": 0, "mute": false, "gain": 10, "pitch": 0, "cut": 0, "end": 100, "reverse": false},
+              {"type": "s", "event": "hit", "key": "uair", "at": 0, "mute": false, "gain": 7, "pitch": 0, "cut": 0, "end": 100, "reverse": false},
+              {"type": "s", "event": "hit", "key": "udust", "at": 20, "mute": false, "gain": 6, "pitch": 0, "cut": 0, "end": 100, "reverse": false}
             ],
             "custom": {
               "upulse": {
@@ -186,10 +186,10 @@
             "hold": 850,
             "layers": [
               {"type": "m", "event": "hit", "key": "jump", "at": 0, "mute": false, "ms": 355, "amount": 8, "curve": "out"},
-              {"type": "s", "event": "hit", "key": "s70", "at": 0, "mute": false, "gain": 12, "pitch": 2, "cut": 0, "end": 100, "reverse": false},
-              {"type": "s", "event": "hit", "key": "s38", "at": 121, "mute": false, "gain": 3, "pitch": -6, "cut": 0, "end": 75, "reverse": false},
-              {"type": "s", "event": "hit", "key": "s33", "at": 135, "mute": false, "gain": 2, "pitch": -5, "cut": 0, "end": 64, "reverse": false},
-              {"type": "s", "event": "hit", "key": "s51", "at": 0, "mute": false, "gain": 2, "pitch": 1, "cut": 0, "end": 76, "reverse": false}
+              {"type": "s", "event": "hit", "key": "s70", "at": 0, "mute": false, "gain": 21, "pitch": 2, "cut": 0, "end": 100, "reverse": false},
+              {"type": "s", "event": "hit", "key": "s38", "at": 121, "mute": false, "gain": 6, "pitch": -6, "cut": 0, "end": 75, "reverse": false},
+              {"type": "s", "event": "hit", "key": "s33", "at": 135, "mute": false, "gain": 5, "pitch": -5, "cut": 0, "end": 64, "reverse": false},
+              {"type": "s", "event": "hit", "key": "s51", "at": 0, "mute": false, "gain": 5, "pitch": 1, "cut": 0, "end": 76, "reverse": false}
             ],
             "custom": {}
           }
@@ -765,9 +765,9 @@
             "hold": 850,
             "layers": [
               {"type": "m", "event": "hit", "key": "jump", "at": 0, "mute": false, "ms": 295, "amount": 8, "curve": "out"},
-              {"type": "s", "event": "hit", "key": "s51", "at": 0, "mute": false, "gain": 3, "pitch": 8, "cut": 0, "end": 83, "reverse": false},
-              {"type": "s", "event": "hit", "key": "s65", "at": 41, "mute": false, "gain": 4, "pitch": 3, "cut": 0, "end": 92, "reverse": false},
-              {"type": "s", "event": "hit", "key": "s63", "at": 0, "mute": false, "gain": 2, "pitch": 2, "cut": 0, "end": 86, "reverse": false}
+              {"type": "s", "event": "hit", "key": "s51", "at": 0, "mute": false, "gain": 10, "pitch": 8, "cut": 0, "end": 83, "reverse": false},
+              {"type": "s", "event": "hit", "key": "s65", "at": 41, "mute": false, "gain": 16, "pitch": 3, "cut": 0, "end": 92, "reverse": false},
+              {"type": "s", "event": "hit", "key": "s63", "at": 0, "mute": false, "gain": 9, "pitch": 2, "cut": 0, "end": 86, "reverse": false}
             ],
             "custom": {}
           }

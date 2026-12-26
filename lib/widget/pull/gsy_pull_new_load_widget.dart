@@ -69,6 +69,7 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
   // 到刷新回调才取状态会把已隐藏页面的反馈当成一次新操作。
   int? _pullGeneration;
   bool get _userPull => _pullGeneration != null;
+  late final _orbit = GlobalKey<GSYRivePullAnimationState>();
   late final _firstRow = GlobalKey<GSYPulseState>();
   bool isRefreshing = false;
 
@@ -244,6 +245,7 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
       isLoadMoring = true;
     }
     var ownsLoad = false;
+    Future<void>? light;
     try {
       while (control.isLoading) {
         if (!await _waitForLoadCheck()) return;
@@ -260,12 +262,14 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
             feedbackGeneration != control._feedbackGeneration ||
             !mounted ||
             generation != _controlGeneration ||
+            !GSYPulse.enabled(context) ||
             !TickerMode.getValuesNotifier(context).value.enabled ||
             ModalRoute.isCurrentOf(context) == false) {
           return;
         }
         GSYPulse.play(context, cue,
             target: cue == PulseCue.refresh ? null : _firstRow.currentState);
+        light = _orbit.currentState?.showResult();
       }
     } finally {
       // 2026-10-24 / FPR-105: a request belongs to the control captured before
@@ -279,6 +283,8 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
         }
       }
     }
+    // 8.2.6：列表已解锁，仅刷新指示器等本次边光收尾。
+    if (light != null) await light;
   }
 
   @override
@@ -300,8 +306,14 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
                 } else if (notification is ScrollUpdateNotification &&
                     notification.dragDetails != null) {
                   final metrics = notification.metrics;
-                  if (metrics.minScrollExtent - metrics.pixels >= iosRefreshHeight) {
-                    _pullGeneration ??= _control._feedbackGeneration;
+                  final pull = metrics.minScrollExtent - metrics.pixels;
+                  if (!_userPull && pull >= iosRefreshHeight) {
+                    _pullGeneration = _control._feedbackGeneration;
+                    // 8.2.6：一次手动越线只预热一次，不等待音频就能继续刷新。
+                    GSYPulse.prepareRefresh(
+                      context,
+                      withOutcomes: widget.onManualRefresh != null,
+                    );
                   }
                 }
               }
@@ -449,6 +461,7 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
         // 8.2.3：手指停住后星光仍在变化，只重绘指示器。
         child: RepaintBoundary(
           child: GSYRivePullAnimation(
+            key: _orbit,
             feedback: switch (_userPull ? refreshState : null) {
               IOS.RefreshIndicatorMode.armed => PulseCue.armed,
               IOS.RefreshIndicatorMode.refresh

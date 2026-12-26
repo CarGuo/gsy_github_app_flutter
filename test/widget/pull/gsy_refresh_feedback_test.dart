@@ -11,9 +11,14 @@ import 'package:material_ui/material_ui.dart';
 
 class _PulseRecorder extends AppPulseState {
   final cues = <PulseCue>[];
+  final preparations = <bool>[];
 
   @override
   bool build() => true;
+
+  @override
+  void prepareRefresh({required bool withOutcomes}) =>
+      preparations.add(withOutcomes);
 
   @override
   void play(PulseCue cue) => cues.add(cue);
@@ -129,8 +134,10 @@ void main() {
     expect(h.requests, hasLength(1));
     await h.finishRefresh();
     expect(h.recorder.cues, isEmpty);
+    expect(h.recorder.preparations, isEmpty);
 
     final drag = await h.pullPastTrigger();
+    expect(h.recorder.preparations, [false]);
     expect(h.recorder.cues, [PulseCue.armed]);
     expect(h.recorder.cues.where((cue) => cue.hasAudio), isEmpty);
     await drag.moveBy(const Offset(0, 20));
@@ -151,6 +158,7 @@ void main() {
     expect(h.requests, hasLength(3));
     await h.finishRefresh();
     expect(h.recorder.cues, [PulseCue.armed, PulseCue.refresh]);
+    expect(h.recorder.preparations, [false]);
   });
 
   testWidgets('静音期间手动下拉仍刷新，打开开关也不会补播', (tester) async {
@@ -164,6 +172,7 @@ void main() {
     await h.setPulse(true);
     await h.finishRefresh();
     expect(h.recorder.cues, isEmpty);
+    expect(h.recorder.preparations, isEmpty);
   });
 
   for (final cue in [
@@ -182,6 +191,7 @@ void main() {
         },
       );
       final drag = await h.pullPastTrigger();
+      expect(h.recorder.preparations, [true]);
       await drag.up();
       await h.waitForRefresh();
       expect(calls, 1);
@@ -212,6 +222,7 @@ void main() {
       await h.finishRefresh();
       expect(calls, 1);
       expect(h.recorder.cues.where((c) => c.hasAudio), [cue]);
+      expect(h.recorder.preparations, [true]);
     });
   }
 
@@ -274,6 +285,7 @@ void main() {
     expect(h.indicator, findsNothing);
     expect(h.requests, isEmpty);
     expect(h.recorder.cues, isEmpty);
+    expect(h.recorder.preparations, isEmpty);
   });
 
   testWidgets('手动越线后同一帧立即松手保留反馈', (tester) async {

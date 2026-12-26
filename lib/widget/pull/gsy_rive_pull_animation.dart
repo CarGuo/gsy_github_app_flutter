@@ -27,10 +27,10 @@ class GSYRivePullAnimation extends StatefulWidget {
   });
 
   @override
-  State<GSYRivePullAnimation> createState() => _GSYRivePullAnimationState();
+  State<GSYRivePullAnimation> createState() => GSYRivePullAnimationState();
 }
 
-class _GSYRivePullAnimationState extends State<GSYRivePullAnimation> {
+class GSYRivePullAnimationState extends State<GSYRivePullAnimation> {
   final _painter = GSYRivePullPainter();
   rive.File? _file;
   rive.Artboard? _artboard;
@@ -113,6 +113,18 @@ class _GSYRivePullAnimationState extends State<GSYRivePullAnimation> {
     if (cue != null) GSYPulse.play(context, cue);
   }
 
+  // 8.2.6：结果声起音时保持地球可见，让边光在原 Rive 时钟上走完一拍。
+  // 不等待音频结束，也不为尚未显示的画板或减少动态效果的用户停留。
+  Future<void>? showResult() {
+    if (!widget.playAuto ||
+        _artboard == null ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return null;
+    }
+    _painter.motion.pulseLight();
+    return Future<void>.delayed(PulseCue.armed.duration);
+  }
+
   @override
   void didUpdateWidget(covariant GSYRivePullAnimation oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -190,6 +202,8 @@ final class GSYOrbitMotion {
       (_light + .18 * math.sin(math.pi * _threshold)).clamp(0, 1);
   double get flash => _flash;
 
+  void pulseLight() => _threshold = 0;
+
   void update(
     double pull, {
     required bool refreshing,
@@ -201,7 +215,7 @@ final class GSYOrbitMotion {
     final target = .04 + .90 * p * p * (3 - 2 * p);
     final release = refreshing && !_refreshing;
     if (release) _flash = 0;
-    if (armed && !_armed) _threshold = 0;
+    if (armed && !_armed) pulseLight();
     _armed = armed;
     _refreshing = refreshing;
     _finishing = finishing;
@@ -271,7 +285,9 @@ final class GSYRivePullPainter extends rive.BasicArtboardPainter {
 
   void setSurface(ui.FragmentProgram program, ImageInfo image) {
     _coast = image;
-    _shader = program.fragmentShader()..setImageSampler(0, image.image);
+    // 连续旋转时在相邻海岸线采样点间插值，避免边缘随经度跳动。
+    _shader = program.fragmentShader()
+      ..setImageSampler(0, image.image, filterQuality: ui.FilterQuality.low);
     _surface.shader = _shader;
   }
 

@@ -97,7 +97,7 @@ final class AppPulseStateProvider
   }
 }
 
-String _$appPulseStateHash() => r'2c0de2d425ea306879a38fc1c0a592bcd1eae471';
+String _$appPulseStateHash() => r'ccc3b5b1dd9a45d540279ed43c50f56a7fe94d99';
 
 /// 8.2.3：默认静音。只在用户主动交互时创建播放器，恢复偏好不试听。
 

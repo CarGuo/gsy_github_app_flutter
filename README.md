@@ -136,11 +136,13 @@
 
 ### 动态页下拉刷新与交互反馈
 
-在「动态」页向下拉，近处的星点向两侧掠过，视野逐渐靠近自转的地球。按住不动也能看到海岸线转入暗面、星光闪烁。拉到刷新位置时光晕变亮，松手刷新时地平线掠过一道光。短拖、越过阈值和自动刷新都不会发声。
+**8.2.6** 修复了部分华为手机下拉时月球和地球光晕出现碎块的问题。下图录自华为 HBN-AL00。
 
-<a href="./docs/images/dynamic-earth.png"><img src="./docs/images/dynamic-earth.webp" width="420" alt="折叠屏真机录屏，地球自转时高光沿球缘移动，月球和星光在远处可见"/></a>
+在「动态」页向下拉，星点向两侧掠过，地球逐渐靠近。按住不动时，地球和月球继续自转，海岸线转入暗面，月坑在月球边缘变窄、消失。拉到刷新位置时光晕变亮，松手后一道光扫过地平线。短拖、越过阈值和自动刷新都不会发声。
 
-首次进入首页时可以选择是否开启「音效与动效」。选择前保持静音，之后可在首页侧边栏的「震动反馈」下方调整。两个开关相互独立。
+<a href="./docs/images/dynamic-earth.png"><img src="./docs/images/dynamic-earth.webp" width="420" alt="华为真机上的下拉动画，地球自转时高光沿球缘移动，月球和星光在远处可见"/></a>
+
+首次进入首页时可以选择是否开启「音效与动效」。选择前保持静音，之后可在首页侧边栏的「震动反馈」下方调整。两个开关相互独立。主动开启时会播放一次[刷新提示音](./static/audio/refresh.wav?raw=true)，重新打开 App 时保持安静。
 
 <img src="./docs/images/pulse-zh.png" width="320" alt="首页侧边栏中的震动反馈和音效与动效开关"/>
 
@@ -152,7 +154,7 @@
 | :---: | :---: | :---: | :---: |
 | <a href="./static/audio/newActivity.wav?raw=true"><img src="./docs/images/pulse-new-activity.webp" width="158" alt="首张卡片上抬，星点散开"/></a> | <a href="./static/audio/allRead.wav?raw=true"><img src="./docs/images/pulse-all-read.webp" width="158" alt="已读图标轻压，勾号亮起"/></a> | <a href="./static/audio/download.wav?raw=true"><img src="./docs/images/pulse-download.webp" width="158" alt="下载图标回弹，勾号亮起"/></a> | <a href="./static/audio/failure.wav?raw=true"><img src="./docs/images/pulse-failure.webp" width="158" alt="操作控件左右轻摇"/></a> |
 
-- **手动刷新**只在结果返回时响一次。有新动态时，首张卡片轻抬并闪出星点，省去普通刷新音。没有新动态时听到一声低音。刷新期间切走页面，回来时不会补播。
+- **手动刷新**在结果返回时只响一次，地球边缘随声音亮起后再收起。有新动态时，首张卡片轻抬并闪出星点，省去普通刷新音。没有新动态时听到一声低音。刷新期间切走页面，回来时不会补播。
 - **全部已读**在列表有未读且确认处理完成后才提示。单条标为已读时保持安静。
 - **下载图片**时，在图片预览页点下载，用系统保存框选择位置。写入成功后图标回弹并响起水滴声，取消保存不发声。单张图片上限为 20 MiB。
 - **操作失败**时，手动刷新、加星或取消加星、发布、回复、处理通知和保存图片的相关控件会轻摇。连续失败时，提示音一秒内最多响一次。

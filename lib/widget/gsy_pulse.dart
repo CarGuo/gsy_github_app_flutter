@@ -26,10 +26,25 @@ class GSYPulse extends StatefulWidget {
        cue = null,
        playOnMount = false;
 
-  static bool enabled(BuildContext context) =>
-      context.mounted &&
-      (context.findAncestorWidgetOfExactType<UncontrolledProviderScope>()
-          ?.container.read(appPulseStateProvider) ?? false);
+  static AppPulseState? _controller(BuildContext context) {
+    if (!context.mounted) return null;
+    final container = context
+        .findAncestorWidgetOfExactType<UncontrolledProviderScope>()
+        ?.container;
+    if (container == null || !container.read(appPulseStateProvider)) {
+      return null;
+    }
+    return container.read(appPulseStateProvider.notifier);
+  }
+
+  static bool enabled(BuildContext context) => _controller(context) != null;
+
+  static void prepareRefresh(
+    BuildContext context, {
+    required bool withOutcomes,
+  }) {
+    _controller(context)?.prepareRefresh(withOutcomes: withOutcomes);
+  }
 
   /// 已有页面转场或状态动画的操作共用此入口。仅响应事件，不订阅全局更新。
   static void play(
@@ -37,12 +52,9 @@ class GSYPulse extends StatefulWidget {
     PulseCue cue, {
     GSYPulseState? target,
   }) {
-    if (!context.mounted) return;
-    final scope = context
-        .findAncestorWidgetOfExactType<UncontrolledProviderScope>();
-    final container = scope?.container;
-    if (container == null || !container.read(appPulseStateProvider)) return;
-    container.read(appPulseStateProvider.notifier).play(cue);
+    final controller = _controller(context);
+    if (controller == null) return;
+    controller.play(cue);
     if (target != null && target.mounted) target._animate(cue);
   }
 

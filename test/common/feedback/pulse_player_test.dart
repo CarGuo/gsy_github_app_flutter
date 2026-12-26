@@ -105,6 +105,26 @@ void main() {
     }
   });
 
+  test('刷新、加星、发送的短音保留动态余量，避免小扬声器上的信号过弱', () async {
+    for (final cue in [PulseCue.refresh, PulseCue.star, PulseCue.send]) {
+      final data = await rootBundle.load('static/audio/${cue.name}.wav');
+      final samples = Int16List.sublistView(data, 44);
+      var energy = 0;
+      var peak = 0;
+      for (final sample in samples) {
+        energy += sample * sample;
+        if (sample.abs() > peak) peak = sample.abs();
+      }
+      // 8.2.6：整段 RMS 为 −35 至 −31 dBFS，峰值不超过 −16 dBFS。
+      expect(
+        energy / samples.length,
+        inInclusiveRange(339547, 852904),
+        reason: cue.name,
+      );
+      expect(peak, lessThanOrEqualTo(5193), reason: cue.name);
+    }
+  });
+
   test('新增短音保留足够余量，不超过 −30 dBFS 峰值和 −43 dBFS 均方根', () async {
     for (final cue in outcomes) {
       final data = await rootBundle.load('static/audio/${cue.name}.wav');
@@ -201,12 +221,141 @@ void main() {
     expect(sounds.every((sound) => sound.disposed), isTrue);
   });
 
+  group('手动刷新预热', () {
+    late List<_Player> sounds;
+    Completer<void>? nextLoad;
+
+    PulsePlayer createPlayer() {
+      sounds = [];
+      nextLoad = null;
+      return PulsePlayer(
+        create: () {
+          final audio = _Player(preparing: nextLoad);
+          nextLoad = null;
+          sounds.add(audio);
+          return audio;
+        },
+      );
+    }
+
+    testWidgets('只加载需要的声音，重复越线复用，结果到达后只启动对应声音', (tester) async {
+      final player = createPlayer();
+      await player.prepareRefresh(withOutcomes: false);
+      expect(sounds.single.asset, 'refresh.wav');
+      await player.prepareRefresh(withOutcomes: true);
+      await player.prepareRefresh(withOutcomes: true);
+      expect(sounds.map((s) => s.asset), [
+        'refresh.wav',
+        'newActivity.wav',
+        'failure.wav',
+      ]);
+      expect(sounds.every((s) => s.starts == 0), isTrue);
+      await player.play(PulseCue.newActivity);
+      expect(sounds.map((s) => s.starts), [0, 1, 0]);
+      player.dispose();
+      await tester.pump();
+    });
+
+    testWidgets('保留当前播放和普通刷新声，最多占用三个播放器', (tester) async {
+      final player = createPlayer();
+      await player.play(PulseCue.send);
+      await player.play(PulseCue.download);
+      await player.play(PulseCue.star);
+      final active = sounds.last;
+      await player.prepareRefresh(withOutcomes: true);
+      expect(active.stops, 0);
+      expect(active.playing, isTrue);
+      expect(sounds.where((s) => !s.disposed).map((s) => s.asset), [
+        'star.wav',
+        'refresh.wav',
+        'newActivity.wav',
+      ]);
+      player.dispose();
+      await tester.pump();
+    });
+
+    for (final recent in [PulseCue.newActivity, PulseCue.failure]) {
+      testWidgets('${recent.name} 后加星，再预热时普通刷新和新动态优先于失败声', (tester) async {
+        final player = createPlayer();
+        await player.prepareRefresh(withOutcomes: true);
+        final activity = sounds[1];
+        await player.play(recent);
+        await player.play(PulseCue.star);
+        final active = sounds.last;
+        expect(sounds.first.disposed, isTrue);
+        await player.prepareRefresh(withOutcomes: true);
+        expect(active.playing, isTrue);
+        expect(activity.disposed, isFalse);
+        expect(sounds.where((s) => !s.disposed).map((s) => s.asset), [
+          'newActivity.wav',
+          'star.wav',
+          'refresh.wav',
+        ]);
+        expect(sounds.last.starts, 0);
+        player.dispose();
+        await tester.pump();
+      });
+    }
+
+    testWidgets('预热途中有新操作，跳过剩余音色', (tester) async {
+      final player = createPlayer();
+      final gate = nextLoad = Completer<void>();
+      final warming = player.prepareRefresh(withOutcomes: true);
+      await tester.pump();
+      expect(sounds.single.asset, 'refresh.wav');
+      final play = player.play(PulseCue.star);
+      gate.complete();
+      await Future.wait([warming, play]);
+      expect(sounds.map((s) => s.asset), ['refresh.wav', 'star.wav']);
+      expect(sounds.map((s) => s.starts), [0, 1]);
+      player.dispose();
+      await tester.pump();
+    });
+
+    testWidgets('预热失败只释放失败项，原声音继续，刷新时可以重试', (tester) async {
+      final player = createPlayer();
+      await player.play(PulseCue.star);
+      final active = sounds.single;
+      final gate = nextLoad = Completer<void>();
+      final warming = player.prepareRefresh(withOutcomes: false);
+      await tester.pump();
+      gate.completeError(StateError('unavailable'), StackTrace.empty);
+      await warming;
+      expect(active.playing, isTrue);
+      expect(sounds.last.disposed, isTrue);
+      await player.play(PulseCue.refresh);
+      expect(sounds.last.asset, 'refresh.wav');
+      expect(sounds.last.starts, 1);
+      player.dispose();
+      await tester.pump();
+    });
+
+    testWidgets('预热中关闭开关会取消后续加载，未播放的缓存也能空闲释放', (tester) async {
+      final player = createPlayer();
+      final gate = nextLoad = Completer<void>();
+      final warming = player.prepareRefresh(withOutcomes: true);
+      await tester.pump();
+      player.stop();
+      gate.complete();
+      await warming;
+      await tester.pump();
+      expect(sounds.single.disposed, isTrue);
+      await player.prepareRefresh(withOutcomes: true);
+      expect(sounds.where((s) => !s.disposed), hasLength(3));
+      await tester.pump(const Duration(minutes: 1));
+      expect(sounds.every((s) => s.disposed && s.starts == 0), isTrue);
+      player.dispose();
+    });
+  });
+
   testWidgets('连续失败一秒内只响一次，不影响成功确认', (tester) async {
     final sounds = <_Player>[];
-    final player = PulsePlayer(create: () {
-      sounds.add(_Player());
-      return sounds.last;
-    });
+    final player = PulsePlayer(
+      create: () {
+        sounds.add(_Player());
+        return sounds.last;
+      },
+    );
     await player.play(PulseCue.failure);
     await tester.pump(const Duration(milliseconds: 100));
     await player.play(PulseCue.failure);
