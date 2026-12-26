@@ -189,6 +189,9 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(h.recorder.cues, [PulseCue.armed]);
       reply.complete(cue);
+      // 8.2.5：先处理刷新结果，再绘制动效首帧。画板没有请求下一帧时，
+      // 直接 pump 可能只处理回调，使半程采样落在动画起点。
+      await tester.idle();
       await tester.pump();
       await tester.pump(cue.duration ~/ 2);
       expect(h.recorder.cues, [PulseCue.armed, cue]);
