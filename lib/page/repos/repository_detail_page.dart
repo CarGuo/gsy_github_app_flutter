@@ -29,7 +29,19 @@ class RepositoryDetailPage extends StatefulWidget {
   ///仓库名
   final String reposName;
 
-  const new(this.userName, this.reposName, {super.key});
+  final String? initialBranch;
+  final ValueChanged<String>? onBranchSelected;
+
+  const new(this.userName, this.reposName,
+      {super.key, this.initialBranch, this.onBranchSelected});
+
+  // 8.2.4：详情跨屏重建会释放原 Provider。每次打开仓库只保留该路由
+  // 手动选中的分支，同名仓库的其他页面继续跟随自己的默认分支。
+  static WidgetBuilder routeBuilder(String owner, String repo) {
+    String? selected;
+    return (_) => RepositoryDetailPage(owner, repo,
+        initialBranch: selected, onBranchSelected: (name) => selected = name);
+  }
 
   @override
   _RepositoryDetailPageState createState() => _RepositoryDetailPageState();
@@ -153,7 +165,9 @@ class _RepositoryDetailPageState extends State<RepositoryDetailPage>
             .cast<String>()
             .toList();
         CommonUtils.showCommitOptionDialog(context, branchNames, (value) {
-          reposDetailProvider.selectBranch(branchNames[value]);
+          final branch = branchNames[value];
+          widget.onBranchSelected?.call(branch);
+          reposDetailProvider.selectBranch(branch);
           if (infoListKey.currentState != null &&
               infoListKey.currentState!.mounted) {
             infoListKey.currentState!.showRefreshLoading();
@@ -170,13 +184,13 @@ class _RepositoryDetailPageState extends State<RepositoryDetailPage>
               issueListKey.currentState!.mounted) {
             issueListKey.currentState!.showRefreshLoading();
           }
-        });
+        }, cue: PulseCue.branch);
       }),
     ];
   }
 
   ///创建 issue
-  _createIssue(ReposDetailProvider provider) {
+  _createIssue(ReposDetailProvider provider, ValueChanged<PulseCue> play) {
     String title = "";
     String content = "";
     CommonUtils.showEditDialog(context, context.l10n.issue_edit_issue,
@@ -205,7 +219,7 @@ class _RepositoryDetailPageState extends State<RepositoryDetailPage>
           issueListKey.currentState!.showRefreshLoading();
         }
         Navigator.pop(context);
-        GSYPulse.play(context, PulseCue.success);
+        play(PulseCue.send);
       }
     },
         needTitle: true,
@@ -237,14 +251,14 @@ class _RepositoryDetailPageState extends State<RepositoryDetailPage>
     return ScaleTransition(
       scale: CurvedAnimation(
           parent: animationController, curve: Curves.decelerate),
-      child: FloatingActionButton(
+      child: GSYPulse.control(highlightResult: true, builder: (play) => FloatingActionButton(
         onPressed: () {
           if (isDiscussionTab) {
             // 通过 GlobalKey 触发 DiscussionListPage 内部的创建流程。
             // discussion tab 只在 `hasDiscussionsEnabled == true` 时才装配，
             // 所以这里不再重复判 enabled；currentState 可能为 null（还没首帧）——
             // 用 ?. 安全调，null 时静默返回，用户再点即可。
-            discussionListKey.currentState?.startCreateDiscussion();
+            discussionListKey.currentState?.startCreateDiscussion(play);
             return;
           }
           // issue tab
@@ -252,14 +266,14 @@ class _RepositoryDetailPageState extends State<RepositoryDetailPage>
             showToast(context.l10n.repos_no_support_issue);
             return;
           }
-          _createIssue(provider);
+          _createIssue(provider, play);
         },
         backgroundColor: Theme.of(context).primaryColor,
         tooltip: isDiscussionTab
             ? context.l10n.discussion_create
             : context.l10n.issue_edit_issue,
         child: const Icon(Icons.add),
-      ),
+      )),
     );
   }
 
@@ -271,6 +285,9 @@ class _RepositoryDetailPageState extends State<RepositoryDetailPage>
     reposDetailProvider = ReposDetailProvider(
         userName: widget.userName, reposName: widget.reposName);
 
+    if (widget.initialBranch case final branch?) {
+      reposDetailProvider.selectBranch(branch);
+    }
     reposDetailProvider.getBranchList();
 
     ///悬浮按键动画控制器

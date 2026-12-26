@@ -8,57 +8,49 @@ part of 'trend_user_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-///无需释放，这样内存里就会保存着列表，下次进来不会空数据
+/// null 表示跟随界面语言。只保存手动选择，避免换语言后仍停留在旧的默认国家。
 
-@ProviderFor(TrendCNUserList)
-final trendCNUserListProvider = TrendCNUserListProvider._();
+@ProviderFor(TrendUserCountry)
+final trendUserCountryProvider = TrendUserCountryProvider._();
 
-///无需释放，这样内存里就会保存着列表，下次进来不会空数据
-final class TrendCNUserListProvider
-    extends $NotifierProvider<TrendCNUserList, List<SearchUserQL>> {
-  ///无需释放，这样内存里就会保存着列表，下次进来不会空数据
-  TrendCNUserListProvider._()
+/// null 表示跟随界面语言。只保存手动选择，避免换语言后仍停留在旧的默认国家。
+final class TrendUserCountryProvider
+    extends $AsyncNotifierProvider<TrendUserCountry, TrendCountry?> {
+  /// null 表示跟随界面语言。只保存手动选择，避免换语言后仍停留在旧的默认国家。
+  TrendUserCountryProvider._()
     : super(
         from: null,
         argument: null,
         retry: null,
-        name: r'trendCNUserListProvider',
-        isAutoDispose: false,
+        name: r'trendUserCountryProvider',
+        isAutoDispose: true,
         dependencies: null,
         $allTransitiveDependencies: null,
       );
 
   @override
-  String debugGetCreateSourceHash() => _$trendCNUserListHash();
+  String debugGetCreateSourceHash() => _$trendUserCountryHash();
 
   @$internal
   @override
-  TrendCNUserList create() => TrendCNUserList();
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(List<SearchUserQL> value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<List<SearchUserQL>>(value),
-    );
-  }
+  TrendUserCountry create() => TrendUserCountry();
 }
 
-String _$trendCNUserListHash() => r'f3f61ac76d1af77a78ec640f430d3666c416021d';
+String _$trendUserCountryHash() => r'aa54287dc05ba4d9b9a8de5f04425cfa409d675f';
 
-///无需释放，这样内存里就会保存着列表，下次进来不会空数据
+/// null 表示跟随界面语言。只保存手动选择，避免换语言后仍停留在旧的默认国家。
 
-abstract class _$TrendCNUserList extends $Notifier<List<SearchUserQL>> {
-  List<SearchUserQL> build();
+abstract class _$TrendUserCountry extends $AsyncNotifier<TrendCountry?> {
+  FutureOr<TrendCountry?> build();
   @$mustCallSuper
   @override
   WhenComplete runBuild() {
-    final ref = this.ref as $Ref<List<SearchUserQL>, List<SearchUserQL>>;
+    final ref = this.ref as $Ref<AsyncValue<TrendCountry?>, TrendCountry?>;
     final element =
         ref.element
             as $ClassProviderElement<
-              AnyNotifier<List<SearchUserQL>, List<SearchUserQL>>,
-              List<SearchUserQL>,
+              AnyNotifier<AsyncValue<TrendCountry?>, TrendCountry?>,
+              AsyncValue<TrendCountry?>,
               Object?,
               Object?
             >;
@@ -66,61 +58,43 @@ abstract class _$TrendCNUserList extends $Notifier<List<SearchUserQL>> {
   }
 }
 
-@ProviderFor(searchTrendUserRequest)
-final searchTrendUserRequestProvider = SearchTrendUserRequestFamily._();
+/// 8.2.4：每个国家的列表和游标一起更新，切换时旧请求即使晚到也不能覆盖新榜。
 
-final class SearchTrendUserRequestProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<(List<SearchUserQL>, String)?>,
-          (List<SearchUserQL>, String)?,
-          FutureOr<(List<SearchUserQL>, String)?>
-        >
-    with
-        $FutureModifier<(List<SearchUserQL>, String)?>,
-        $FutureProvider<(List<SearchUserQL>, String)?> {
-  SearchTrendUserRequestProvider._({
-    required SearchTrendUserRequestFamily super.from,
-    required (String, bool, {String? cursor}) super.argument,
+@ProviderFor(TrendUserList)
+final trendUserListProvider = TrendUserListFamily._();
+
+/// 8.2.4：每个国家的列表和游标一起更新，切换时旧请求即使晚到也不能覆盖新榜。
+final class TrendUserListProvider
+    extends $AsyncNotifierProvider<TrendUserList, TrendUsers?> {
+  /// 8.2.4：每个国家的列表和游标一起更新，切换时旧请求即使晚到也不能覆盖新榜。
+  TrendUserListProvider._({
+    required TrendUserListFamily super.from,
+    required String super.argument,
   }) : super(
          retry: null,
-         name: r'searchTrendUserRequestProvider',
+         name: r'trendUserListProvider',
          isAutoDispose: true,
          dependencies: null,
          $allTransitiveDependencies: null,
        );
 
   @override
-  String debugGetCreateSourceHash() => _$searchTrendUserRequestHash();
+  String debugGetCreateSourceHash() => _$trendUserListHash();
 
   @override
   String toString() {
-    return r'searchTrendUserRequestProvider'
+    return r'trendUserListProvider'
         ''
-        '$argument';
+        '($argument)';
   }
 
   @$internal
   @override
-  $FutureProviderElement<(List<SearchUserQL>, String)?> $createElement(
-    $ProviderPointer pointer,
-  ) => $FutureProviderElement(pointer);
-
-  @override
-  FutureOr<(List<SearchUserQL>, String)?> create(Ref ref) {
-    final argument = this.argument as (String, bool, {String? cursor});
-    return searchTrendUserRequest(
-      ref,
-      argument.$1,
-      argument.$2,
-      cursor: argument.cursor,
-    );
-  }
+  TrendUserList create() => TrendUserList();
 
   @override
   bool operator ==(Object other) {
-    return other is SearchTrendUserRequestProvider &&
-        other.argument == argument;
+    return other is TrendUserListProvider && other.argument == argument;
   }
 
   @override
@@ -129,33 +103,56 @@ final class SearchTrendUserRequestProvider
   }
 }
 
-String _$searchTrendUserRequestHash() =>
-    r'ad2afccdb87812c29169f77ade5b48ffe26b9ffd';
+String _$trendUserListHash() => r'21234e756fe3ae6198ec4cf2ace64ffd9b2d12d2';
 
-final class SearchTrendUserRequestFamily extends $Family
+/// 8.2.4：每个国家的列表和游标一起更新，切换时旧请求即使晚到也不能覆盖新榜。
+
+final class TrendUserListFamily extends $Family
     with
-        $FunctionalFamilyOverride<
-          FutureOr<(List<SearchUserQL>, String)?>,
-          (String, bool, {String? cursor})
+        $ClassFamilyOverride<
+          TrendUserList,
+          AsyncValue<TrendUsers?>,
+          TrendUsers?,
+          FutureOr<TrendUsers?>,
+          String
         > {
-  SearchTrendUserRequestFamily._()
+  TrendUserListFamily._()
     : super(
         retry: null,
-        name: r'searchTrendUserRequestProvider',
+        name: r'trendUserListProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
         isAutoDispose: true,
       );
 
-  SearchTrendUserRequestProvider call(
-    String location,
-    bool isRefresh, {
-    String? cursor,
-  }) => SearchTrendUserRequestProvider._(
-    argument: (location, isRefresh, cursor: cursor),
-    from: this,
-  );
+  /// 8.2.4：每个国家的列表和游标一起更新，切换时旧请求即使晚到也不能覆盖新榜。
+
+  TrendUserListProvider call(String location) =>
+      TrendUserListProvider._(argument: location, from: this);
 
   @override
-  String toString() => r'searchTrendUserRequestProvider';
+  String toString() => r'trendUserListProvider';
+}
+
+/// 8.2.4：每个国家的列表和游标一起更新，切换时旧请求即使晚到也不能覆盖新榜。
+
+abstract class _$TrendUserList extends $AsyncNotifier<TrendUsers?> {
+  late final _$args = ref.$arg as String;
+  String get location => _$args;
+
+  FutureOr<TrendUsers?> build(String location);
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<TrendUsers?>, TrendUsers?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<TrendUsers?>, TrendUsers?>,
+              AsyncValue<TrendUsers?>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, () => build(_$args));
+  }
 }

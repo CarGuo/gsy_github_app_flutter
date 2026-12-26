@@ -1,16 +1,13 @@
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'dart:async';
 
-import 'package:animations/animations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
-import 'package:gsy_github_app_flutter/common/style/gsy_adaptive_shell.dart';
 import 'package:gsy_github_app_flutter/common/toast.dart';
-import 'package:gsy_github_app_flutter/page/repos/repository_detail_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:gsy_github_app_flutter/model/trending_repo_model.dart';
 import 'package:gsy_github_app_flutter/page/trend/trend_provider.dart';
-import 'package:gsy_github_app_flutter/page/trend/trend_user_page.dart';
 import 'package:gsy_github_app_flutter/provider/app_state_provider.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/common/utils/navigator_utils.dart';
@@ -72,49 +69,15 @@ class TrendPageState extends ConsumerState<TrendPage>
     }
   }
 
-  ///绘制tiem
-  _renderItem(e) {
-    ReposViewModel reposViewModel = ReposViewModel.fromTrendMap(e);
-    // P2 §2 Master-Detail：
-    // - 单栏（compact / medium / expanded 但用户关掉双栏）时保留原有的
-    //   OpenContainer 转场动画，视觉与体感与旧版一致；
-    // - 双栏（expanded 且 delegate 允许）时改走 GSYAdaptiveNavigation.openDetail
-    //   把 RepositoryDetailPage push 到右列的 detailNavigator，避免整屏
-    //   push 后把 master 直接盖住。
-    //   OpenContainer 天生是"整屏放大"的 Hero 语义，硬塞进右列会出现
-    //   动画尺寸错乱（起点在左列 item，终点在整屏），所以双栏分支不复用
-    //   OpenContainer 而是回归普通 tap → push。
-    final adaptiveNav = GSYAdaptiveNavigation.instance;
-    if (adaptiveNav.canShowTwoPane(context)) {
-      return InkWell(
-        onTap: () {
-          adaptiveNav.openDetail(
-            context,
-            NavigatorUtils.pageContainer(
-              RepositoryDetailPage(
-                  reposViewModel.ownerName!, reposViewModel.repositoryName!),
-              context,
-            ),
-            routeName: 'repos/${reposViewModel.ownerName}/${reposViewModel.repositoryName}',
-          );
-        },
-        child: ReposItem(reposViewModel, onPressed: null),
-      );
-    }
-    return OpenContainer(
-      closedColor: Colors.transparent,
-      closedElevation: 0,
-      transitionType: ContainerTransitionType.fade,
-      openBuilder: (BuildContext context, VoidCallback _) {
-        return NavigatorUtils.pageContainer(
-            RepositoryDetailPage(
-                reposViewModel.ownerName!, reposViewModel.repositoryName!),
-            context);
-      },
-      tappable: true,
-      closedBuilder: (BuildContext _, VoidCallback openContainer) {
-        return ReposItem(reposViewModel, onPressed: null);
-      },
+  // 8.2.4：列表与用户榜都通过同一入口记录路由。折叠或切换全屏时，
+  // 无论详情最初从哪一栏打开，都能在目标 Navigator 恢复。
+  Widget _renderItem(e) {
+    final repo = ReposViewModel.fromTrendMap(e);
+    return ReposItem(
+      repo,
+      onPressed: () => NavigatorUtils.goReposDetail(
+        context, repo.ownerName, repo.repositoryName,
+      ),
     );
   }
 
@@ -189,8 +152,11 @@ class TrendPageState extends ConsumerState<TrendPage>
   _renderHeaderPopItem(String data, List<TrendTypeModel> list, IconData icon,
       PopupMenuItemSelected<TrendTypeModel> onSelected) {
     return Expanded(
-      child: PopupMenuButton<TrendTypeModel>(
-        onSelected: onSelected,
+      child: GSYPulse.control(builder: (play) => PopupMenuButton<TrendTypeModel>(
+        onSelected: (value) {
+          if (!trendLoadingState && value.name != data) play(PulseCue.filter);
+          onSelected(value);
+        },
         itemBuilder: (BuildContext context) {
           return _renderHeaderPopItemChild(list);
         },
@@ -215,7 +181,7 @@ class TrendPageState extends ConsumerState<TrendPage>
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -338,56 +304,12 @@ class TrendPageState extends ConsumerState<TrendPage>
     });
   }
 
-  trendUserButton() {
-    const double size = 56.0;
-    // route-topology §3.1：China User Trend 属于 shellDetail 语义。
-    // - compact 分档：保留 [OpenContainer] 的 fade hero 转场（观感一致，
-    //   FAB 圆形 → 全屏 modal），走 root Navigator。
-    // - expanded / medium 双栏分档（canShowTwoPane=true）：绕过 OpenContainer
-    //   默认的全屏 open，改成手势拦截后直接调
-    //   [NavigatorUtils.goTrendUserPage] 分流到右列 detail Navigator，
-    //   避免展开态还全屏铺满、丢失左列 master 的自打脸；跨断点保栈也走
-    //   同一条 [_openDetailOrRouter] 记账通道。
-    //
-    // 关键：animations 2.1.1 的 [OpenContainer] 内部在
-    // pub_cache/animations-2.1.1/lib/src/open_container.dart#L324-L325
-    // 用一层 GestureDetector(onTap: tappable ? openContainer : null) 直接
-    // 包住 closedBuilder；祖先 GestureDetector 会先于子树命中 tap，导致
-    // 上一版把 GestureDetector 塞进 closedBuilder 内部完全不生效——事件
-    // 被外层吃掉直接走全屏 open。这里显式 tappable: false 关掉内层拦截，
-    // 交由 closedBuilder 里我自己的 GestureDetector 分档决定：双栏走
-    // shellDetail 分流，单栏才手动调 openContainer() 继续用 hero 转场。
-    return OpenContainer(
-      tappable: false,
-      transitionType: ContainerTransitionType.fade,
-      openBuilder: (BuildContext context, VoidCallback _) {
-        return NavigatorUtils.pageContainer(const TrendUserPage(), context);
-      },
-      closedElevation: 6.0,
-      closedShape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(
-          Radius.circular(size / 2),
-        ),
-      ),
-      closedColor: Theme.of(context).primaryColor,
-      closedBuilder: (BuildContext context, VoidCallback openContainer) {
-        final Widget icon = SizedBox(
-          width: size,
-          height: size,
-          child: Lottie.asset("static/file/user.json", fit: BoxFit.cover),
-        );
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () {
-            if (GSYAdaptiveNavigation.instance.canShowTwoPane(context)) {
-              NavigatorUtils.goTrendUserPage(context);
-              return;
-            }
-            openContainer();
-          },
-          child: icon,
-        );
-      },
+  Widget trendUserButton() {
+    return FloatingActionButton(
+      backgroundColor: Theme.of(context).primaryColor,
+      shape: const CircleBorder(),
+      onPressed: () => NavigatorUtils.goTrendUserPage(context),
+      child: Lottie.asset("static/file/user.json", fit: BoxFit.cover),
     );
   }
 

@@ -96,11 +96,12 @@ class _IssueDetailPageState extends State<IssueDetailPage>
     Issue issue = data as Issue;
     return IssueItem(
       IssueItemViewModel.fromMap(issue, needTitle: false),
+      key: ValueKey(issue.id ?? issue),
       hideBottom: true,
       limitComment: false,
-      onReactionToggle: (content, isAdd) =>
-          _onCommentReactionToggle(issue, content, isAdd),
-      onPressed: () {
+      onReactionToggle: (content, isAdd, feedback) =>
+          _onCommentReactionToggle(issue, content, isAdd, feedback),
+      onCommentPressed: (feedback) {
         // P2 §2 dialog 分档：点击评论可复制，作者还可编辑。
         // 永远是 dialog；expanded 分档下 `useRootNavigator: false`（由
         // showAdaptiveGSYDialog 内部处理）让 dialog 只盖当前 issue detail
@@ -112,9 +113,11 @@ class _IssueDetailPageState extends State<IssueDetailPage>
             comment: issue,
             onEdit: () {
               Navigator.pop(dialogContext);
-              _editComment(issue);
+              _editComment(issue, feedback);
             },
-            onCopy: () => CommonUtils.copy(issue.body, dialogContext),
+            onCopy: (play) => CommonUtils.copy(
+              issue.body, dialogContext, feedback: play,
+            ),
           ),
         );
       },
@@ -189,9 +192,9 @@ class _IssueDetailPageState extends State<IssueDetailPage>
 
   // 8.2.3：已有表情可能在反查后转为新增，按实际成功的写请求反馈。
   // 初次加载、乐观更新、失败回滚和后续的服务端对齐都不触发。
-  void _issueReactionSucceeded(PulseCue cue) {
+  void _issueReactionSucceeded(PulseCue cue, ValueChanged<PulseCue> feedback) {
     if (!mounted) return;
-    GSYPulse.play(context, cue);
+    feedback(cue);
     _getHeaderInfo();
   }
 
@@ -210,7 +213,8 @@ class _IssueDetailPageState extends State<IssueDetailPage>
   ///   否则并发的其它 content chip 的乐观值会被这一路的回滚抹掉
   /// - 所有 setState 前先校验 mounted，避免离开页面后崩
   /// - 成功后 `_getHeaderInfo()` 拉一次头部对齐服务端
-  Future<void> _onIssueReactionToggle(String content, bool isAdd) async {
+  Future<void> _onIssueReactionToggle(
+      String content, bool isAdd, ValueChanged<PulseCue> feedback) async {
     final key = 'issue:$content';
     if (_reactionInFlight.contains(key)) return;
     _reactionInFlight.add(key);
@@ -233,7 +237,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           });
           if (mounted) showToast(addFailedText);
         } else {
-          _issueReactionSucceeded(PulseCue.reaction);
+          _issueReactionSucceeded(PulseCue.reaction, feedback);
         }
         return;
       }
@@ -278,7 +282,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           });
           if (mounted) showToast(addFailedText);
         } else {
-          _issueReactionSucceeded(PulseCue.reaction);
+          _issueReactionSucceeded(PulseCue.reaction, feedback);
         }
         return;
       }
@@ -291,7 +295,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
         });
         if (mounted) showToast(removeFailedText);
       } else {
-        _issueReactionSucceeded(PulseCue.toggle);
+        _issueReactionSucceeded(PulseCue.toggle, feedback);
       }
     } finally {
       _reactionInFlight.remove(key);
@@ -305,7 +309,8 @@ class _IssueDetailPageState extends State<IssueDetailPage>
   /// - 成功后异步拉一次单条 comment 详情，把 reactions 与服务端对齐，避免
   ///   乐观值和服务端权威值偏移（若对齐请求本身失败则保留本地值，下次刷新恢复）
   Future<void> _onCommentReactionToggle(
-      Issue comment, String content, bool isAdd) async {
+      Issue comment, String content, bool isAdd,
+      ValueChanged<PulseCue> feedback) async {
     if (comment.id == null) return;
     final key = 'comment:${comment.id}:$content';
     if (_reactionInFlight.contains(key)) return;
@@ -328,7 +333,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           });
           if (mounted) showToast(addFailedText);
         } else {
-          await _commentReactionSucceeded(comment, PulseCue.reaction);
+          await _commentReactionSucceeded(comment, PulseCue.reaction, feedback);
         }
         return;
       }
@@ -369,7 +374,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           });
           if (mounted) showToast(addFailedText);
         } else {
-          await _commentReactionSucceeded(comment, PulseCue.reaction);
+          await _commentReactionSucceeded(comment, PulseCue.reaction, feedback);
         }
         return;
       }
@@ -382,7 +387,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
         });
         if (mounted) showToast(removeFailedText);
       } else {
-        await _commentReactionSucceeded(comment, PulseCue.toggle);
+        await _commentReactionSucceeded(comment, PulseCue.toggle, feedback);
       }
     } finally {
       _reactionInFlight.remove(key);
@@ -395,8 +400,9 @@ class _IssueDetailPageState extends State<IssueDetailPage>
   ///   避免用户已经 hover/select 的状态被覆盖
   /// - 对齐请求本身失败静默保留本地乐观值，下次列表刷新自然恢复
   /// - `mounted` 校验前置，避免离开页面后 setState 抛
-  Future<void> _commentReactionSucceeded(Issue comment, PulseCue cue) async {
-    if (mounted) GSYPulse.play(context, cue);
+  Future<void> _commentReactionSucceeded(
+      Issue comment, PulseCue cue, ValueChanged<PulseCue> feedback) async {
+    if (mounted) feedback(cue);
     if (comment.id == null) return;
     final res = await IssueRepository.getIssueCommentDetailRequest(
         widget.userName, widget.reposName, comment.id);
@@ -412,7 +418,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
   int? get _viewerId =>
       StoreProvider.of<GSYState>(context, listen: false).state.userInfo?.id;
 
-  void _editComment(Issue comment) {
+  void _editComment(Issue comment, ValueChanged<PulseCue> feedback) {
     if (!canEditIssueComment(comment, _viewerId)) return;
     String content = comment.body ?? '';
     CommonUtils.showEditDialog(
@@ -437,7 +443,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           if (!mounted) return;
           showRefreshLoading();
           Navigator.pop(context);
-          GSYPulse.play(context, PulseCue.success);
+          feedback(PulseCue.success);
         }
       },
       valueController: TextEditingController(text: content),
@@ -446,7 +452,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
     );
   }
 
-  void _editIssue() {
+  void _editIssue(ValueChanged<PulseCue> feedback) {
     if (!canEditIssueBody(issueHeaderViewModel, _viewerId)) return;
     String content = issueHeaderViewModel.issueBodyMarkdown;
     CommonUtils.showEditDialog(
@@ -471,7 +477,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           if (!mounted) return;
           _getHeaderInfo();
           Navigator.pop(context);
-          GSYPulse.play(context, PulseCue.success);
+          feedback(PulseCue.success);
         }
       },
       valueController: TextEditingController(text: content),
@@ -481,7 +487,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
   }
 
   ///回复 issue
-  _replyIssue() {
+  void _replyIssue(ValueChanged<PulseCue> feedback) {
     //回复 Info
     String? content = "";
     CommonUtils.showEditDialog(
@@ -505,7 +511,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           if (!mounted) return;
           showRefreshLoading();
           Navigator.pop(context);
-          GSYPulse.play(context, PulseCue.success);
+          feedback(PulseCue.send);
         }
       },
       needTitle: false,

@@ -323,16 +323,13 @@ Future<QueryResult>? getUserContributionCalendar(String login) async {
 }
 
 Future<QueryResult>? getTrendUser(String location, {String? cursor}) async {
-  var variables = cursor == null
-      ? <String, dynamic>{
-          'location': "location:$location sort:followers",
-        }
-      : <String, dynamic>{
-          'location': "location:$location sort:followers",
-          'after': cursor,
-        };
+  // 8.2.4：多词地名需要引号，否则第二个词会被 GitHub 解析成独立搜索词。
+  final variables = <String, dynamic>{
+    'location': 'location:"$location" sort:followers',
+    if (cursor != null) 'after': cursor,
+  };
   final QueryOptions options = QueryOptions(
-      document: gql(cursor == null ? readTrendUser : readTrendUserByCursor),
+      document: gql(readTrendUser),
       variables: variables,
       fetchPolicy: FetchPolicy.noCache);
   return await _innerClient!.query(options);

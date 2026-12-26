@@ -129,7 +129,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get home_pulse_prompt_body =>
-      '탭을 전환하거나 아래로 당겨 새로고침할 때, 또는 반응을 남길 때 짧은 효과음과 애니메이션이 나옵니다. 홈 화면의 사이드바에서 언제든지 변경할 수 있습니다.';
+      '일상적인 조작에는 가벼운 애니메이션만 표시됩니다. 당겼다 놓아 새로고침하거나 스타 추가, 게시글 또는 답글 전송에 성공할 때만 작은 효과음이 들립니다. 홈 사이드바에서 언제든지 변경할 수 있습니다.';
 
   @override
   String get home_pulse_keep_off => '끄기 유지';
@@ -267,7 +267,38 @@ class AppLocalizationsKo extends AppLocalizations {
   String get home_my => '내 정보';
 
   @override
-  String get trend_user_title => '중국 사용자 트렌드';
+  String get trend_user_title => '사용자 트렌드';
+
+  @override
+  String get trend_user_select_country => '국가 선택';
+
+  @override
+  String trend_user_auto(String country) {
+    return '앱 언어에 따름($country)';
+  }
+
+  @override
+  String trend_user_country(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'CN': '중국',
+      'US': '미국',
+      'JP': '일본',
+      'KR': '대한민국',
+      'GB': '영국',
+      'IN': '인도',
+      'DE': '독일',
+      'FR': '프랑스',
+      'CA': '캐나다',
+      'AU': '호주',
+      'BR': '브라질',
+      'SG': '싱가포르',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get trend_user_retry => '불러오지 못했습니다. 탭하여 다시 시도하세요.';
 
   @override
   String get trend_day => '오늘';
@@ -1534,5 +1565,5 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get home_force_full_screen_detail_subtitle =>
-      '큰 화면에서도 상세를 전체 화면으로 열고, 이중 창을 사용하지 않습니다';
+      '항상 전체 화면으로 상세 정보를 엽니다. 끄면 폭이 충분한 대형 화면과 폴더블 기기의 내부 화면에서 목록과 상세 정보를 나란히 표시합니다.';
 }

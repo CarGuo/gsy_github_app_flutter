@@ -46,8 +46,26 @@ extension GSYResponsiveContext on BuildContext {
   bool get isNarrowHeight =>
       MediaQuery.sizeOf(this).height < GSYBreakpoints.narrowHeightLimit;
 
+  // 8.2.4：中等宽度的折叠内屏按真实竖向折痕分栏。保留普通平板的
+  // 840dp 断点，不用宽高比猜设备。两侧都要能容纳一张完整的窄屏卡片。
+  ({double width, double detailWidth, double gap})? get foldPanes {
+    if (!isMediumWindow || isNarrowHeight) return null;
+    final bounds = verticalHinge?.bounds;
+    if (bounds == null) return null;
+    final padding = MediaQuery.viewPaddingOf(this);
+    final gap = bounds.width < 1 ? 1.0 : bounds.width;
+    final left = bounds.center.dx - gap / 2 - padding.left;
+    final right = MediaQuery.sizeOf(this).width -
+        padding.right - bounds.center.dx - gap / 2;
+    if (left < GSYBreakpoints.masterMinWidth ||
+        right < GSYBreakpoints.masterMinWidth) {
+      return null;
+    }
+    return (width: left + gap + right, detailWidth: right, gap: gap);
+  }
+
   bool get canShowTwoPane =>
-      windowSize == GSYWindowSize.expanded && !isNarrowHeight;
+      !isNarrowHeight && (isExpandedWindow || foldPanes != null);
 
   DisplayFeature? get verticalHinge {
     for (final feature in MediaQuery.displayFeaturesOf(this)) {

@@ -1,3 +1,4 @@
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
@@ -266,7 +267,12 @@ class _GSYEventGroupItemState extends State<GSYEventGroupItem>
             ),
             const SizedBox(height: 4),
             ...rows,
-            if (footer != null) footer,
+            if (footer != null)
+              GSYPulse(
+                key: const ValueKey('events-toggle'),
+                cue: _expanded ? PulseCue.expand : PulseCue.collapse,
+                child: footer,
+              ),
           ],
         ),
       ),

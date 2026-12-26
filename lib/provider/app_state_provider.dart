@@ -57,7 +57,8 @@ class AppPulseState extends _$AppPulseState {
   }
 
   void play(PulseCue cue) {
-    if (state) (_player ??= PulsePlayer()).play(cue);
+    // 8.2.4：只做动效的场景无需创建播放器和生命周期监听。
+    if (state && cue.hasAudio) (_player ??= PulsePlayer()).play(cue);
   }
 }
 

@@ -336,7 +336,7 @@ abstract class AppLocalizations {
   /// No description provided for @home_pulse_prompt_body.
   ///
   /// In en, this message translates to:
-  /// **'Hear a brief sound and see a subtle animation when you switch tabs, pull to refresh, or react. You can change this anytime in the home sidebar.'**
+  /// **'Everyday controls animate quietly. You’ll only hear a soft sound when you release to refresh, star a repository successfully, or send a post or reply. You can change this in the home sidebar.'**
   String get home_pulse_prompt_body;
 
   /// No description provided for @home_pulse_keep_off.
@@ -594,8 +594,32 @@ abstract class AppLocalizations {
   /// No description provided for @trend_user_title.
   ///
   /// In en, this message translates to:
-  /// **'China User Trend'**
+  /// **'Trending users'**
   String get trend_user_title;
+
+  /// No description provided for @trend_user_select_country.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose country'**
+  String get trend_user_select_country;
+
+  /// No description provided for @trend_user_auto.
+  ///
+  /// In en, this message translates to:
+  /// **'App language ({country})'**
+  String trend_user_auto(String country);
+
+  /// No description provided for @trend_user_country.
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, CN{China} US{United States} JP{Japan} KR{South Korea} GB{United Kingdom} IN{India} DE{Germany} FR{France} CA{Canada} AU{Australia} BR{Brazil} SG{Singapore} other{{code}}}'**
+  String trend_user_country(String code);
+
+  /// No description provided for @trend_user_retry.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t load users. Tap to retry.'**
+  String get trend_user_retry;
 
   /// No description provided for @trend_day.
   ///
@@ -2728,7 +2752,7 @@ abstract class AppLocalizations {
   /// No description provided for @home_force_full_screen_detail_subtitle.
   ///
   /// In en, this message translates to:
-  /// **'Always open detail full-screen on large windows, disables two-pane'**
+  /// **'Always open details full screen. Turn this off to see the list and details side by side on large screens and unfolded displays with enough space.'**
   String get home_force_full_screen_detail_subtitle;
 }
 

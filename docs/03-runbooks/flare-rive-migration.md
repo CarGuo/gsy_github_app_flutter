@@ -6,9 +6,9 @@
 
 ## 应用内改动
 
-- `static/file/loading_world_now.riv` 保留原版 `Earth Moving` 海岸线和月球轨迹。8.2.3 加入球面明暗、大气层和晨光，独立的 `Starlight` 时间线让手指停留时星光仍在变化。系统减少动态效果时停用自动播放。
+- `static/file/loading_world_now.riv` 保留原版 `Earth Moving` 海岸线和月球轨迹。8.2.4 中，`Starlight` 控制星光，`Orbit depth` 控制远近星点和星球的相对移动，`Atmosphere` 与 `Sunrise` 分别控制大气光和松手时的掠光。系统减少动态效果时停用自动播放。
 - `static/file/Space-Demo.riv`、`flare_flutter_logo_.riv`：替换已有备用素材，保留原动画名称。
-- `GSYRivePullAnimation` / `GSYRivePullPainter`：沿用原下拉距离 ×0.6、阈值分支、平方进度及刷新时 2 倍速；用 Flutter Renderer、cover / topCenter，并保留组件边界裁剪。
+- `GSYRivePullAnimation` / `GSYRivePullPainter`：月面沿用原来的手势进度和刷新速度。星球的景深由阻尼弹簧控制。Flutter Renderer 按宽度取景，用 `static/shaders/gsy_orbit.frag` 将 `static/images/orbit_coast.png` 投影到自转的球面，边缘压缩、反光和昼夜过渡都由球面法线计算。
 - 删除两个旧 Flare 控制器与 Flare git 依赖。旧原件由独立仓库 `sources/` 保存，GSY 不再打包 `.flr`。
 
 `launch.riv` 和既有 Rive 版本不变，不涉及状态管理或网络逻辑迁移。
@@ -41,7 +41,7 @@ rive build/orbit --advance=3.6s --screenshot=build/orbit/preview.png
 rive build/orbit --bench=360
 ```
 
-脚本核对原始画板指纹，在 `build/orbit/` 建立可预览工程，验证通过后才更新 `static/file/loading_world_now.riv`。原版和新版的光照不同，历史像素对比仅适用于 2026-09 的原始转换。下拉越线与松手的反馈由 [Pulse Kit 项目](../../tool/pulse/README.md) 生成，自动刷新不触发提示音。
+脚本核对原始画板指纹，用 Rive CLI 将去掉圆形裁剪的原始大陆矢量导出为黑白海岸线贴图，再生成并检查 `build/orbit/`，更新 `static/file/loading_world_now.riv`。CLI 预览可检查原画、月球和光层。球面投影和手势景深需在 Flutter 中验证。改动 `Orbit depth` 的缩放或中心位置时要同步修改 `GSYRivePullPainter.paint` 的投影参数，避免光圈偏离球面。原版和新版的光照不同，历史像素对比仅适用于 2026-09 的原始转换。越线时只增强光晕，松手刷新时的轻声和掠光时长由 [Pulse Kit 项目](../../tool/pulse/README.md) 生成，自动刷新不触发提示音。
 
 ## GSY 运行时冒烟
 

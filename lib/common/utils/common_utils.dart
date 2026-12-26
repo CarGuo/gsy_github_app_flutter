@@ -248,12 +248,13 @@ class CommonUtils {
     return image;
   }
 
-  static copy(String? data, BuildContext context) {
+  static copy(String? data, BuildContext context, {ValueChanged<PulseCue>? feedback}) {
     if (data != null) {
       Clipboard.setData(ClipboardData(text: data)).then((_) {
-        if (context.mounted) GSYPulse.play(context, PulseCue.success);
+        if (!context.mounted) return;
+        feedback?.call(PulseCue.copy);
+        showToast(context.l10n.option_share_copy_success);
       });
-      showToast(context.l10n.option_share_copy_success);
     }
   }
 
@@ -403,10 +404,7 @@ class CommonUtils {
     bool needTitle = true,
     String? hintText,
   }) {
-    // P2 §2 dialog 分档：**永远是 dialog**，只在 expanded 分档下通过
-    // `useRootNavigator: false` 让 dialog 落在 caller 最近的 Navigator subtree
-    // 上（例如从 repo detail 页发起时 dialog 只盖右侧 pane）。IssueEditDialog
-    // 自带标题栏和取消/确定按钮，无需再叠 AppBar。
+    // 编辑表单跟随详情的导航栈，折叠后继续使用原页面的提交回调。
     return NavigatorUtils.showAdaptiveGSYDialog(
         context: context,
         routeName: 'dialog-edit-form',
@@ -434,8 +432,10 @@ class CommonUtils {
     width = 250.0,
     height = 400.0,
     List<Color>? colorList,
+    PulseCue cue = PulseCue.toggle,
   }) {
-    return NavigatorUtils.showGSYDialog(
+    return NavigatorUtils.showAdaptiveGSYDialog(
+        routeName: 'dialog-commit-option',
         context: context,
         builder: (BuildContext context) {
           return Center(
@@ -452,7 +452,7 @@ class CommonUtils {
               child: ListView.builder(
                   itemCount: commitMaps?.length ?? 0,
                   itemBuilder: (context, index) {
-                    return GSYFlexButton(
+                    return GSYPulse.control(builder: (play) => GSYFlexButton(
                       maxLines: 1,
                       mainAxisAlignment: MainAxisAlignment.start,
                       fontSize: 14.0,
@@ -462,11 +462,11 @@ class CommonUtils {
                       text: commitMaps![index],
                       textColor: GSYColors.white,
                       onPress: () {
-                        GSYPulse.play(context, PulseCue.toggle);
+                        play(cue);
                         Navigator.pop(context);
                         onTap(index);
                       },
-                    );
+                    ));
                   }),
             ),
           );

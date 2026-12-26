@@ -27,7 +27,7 @@ class IssueHeaderItem extends StatelessWidget {
 
   /// 点击 reaction chip 时的回调
   /// (content, isAdd) 分别是 8 种官方 reaction 之一与增/减语义
-  final void Function(String content, bool isAdd)? onReactionToggle;
+  final ReactionToggle? onReactionToggle;
 
   const new(
     this.issueHeaderViewModel, {

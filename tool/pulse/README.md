@@ -1,21 +1,33 @@
 # GSY 交互反馈
 
-使用 Pulse Kit 2.2.1（446e8ce）离线制作。打开工作台，在“导入项目”选择 `gsy.pulse.json`。十个控件分别保存一个 `pulse/1` 配置，可分轨调整音量、音高、时间和动效强度。保留节点 ID，每个场景使用一段从 0 ms 开始的 `hit / pop / out` 动效。调完后导出可编辑项目覆盖原文件。
+使用 [Pulse Kit 2.2.1（ed1ef17）](https://github.com/CarGuo/Pulse-Kit/tree/ed1ef17e06b540489857722cfa3e9f654b46628c) 离线制作和验证。8.2.4 保留 25 个动作，只为手动触发刷新和两类成功结果配音。导航、筛选、输入和开关保持安静。
 
-| 节点 | 触发时机 | 音效 |
-| --- | --- | --- |
-| enable | 开启反馈 | 上行双音，带气声和薄玻璃尾音 |
-| tab | 切换标签 | 轻木音，保留短促起音 |
-| armed | 下拉越过阈值 | 轻响和气泡声 |
-| refresh | 松手刷新 | 洞箫单音，带微弱气声 |
-| star | 加星 | 上行三音，带星点尾音 |
-| open | 打开详情或编辑 | 短促低音，带轻微掠过声 |
-| toggle | 切换选项、开关或取消 | 轻敲木音，低频收尾 |
-| success | 提交、标已读或复制成功 | 柔和上行双音 |
-| reaction | 添加表情 | 气泡弹起，叠一层轻音 |
-| search | 主动提交搜索 | 短促上浮音 |
+| 有声节点 | 触发时机 | 声音 | 动效 |
+| --- | --- | --- | --- |
+| refresh | 下拉星球越过阈值后松手 | 低频脉冲和气流同时进入，20 ms 后加入星光泛音 | 450 ms 掠光 |
+| star | 仓库加星成功 | 轻柔上行音，带星点尾音 | 星标轻抬，图标上方散开三颗星点 |
+| send | 发布或回复成功 | 气流上扬后双音确认 | 发送控件轻抬，右上角画出确认勾 |
 
-工作台左栏依次是前五组，右栏是后五组。点按 `armed` 可单独试听越线提示，`refresh` 的音轨中内嵌 410 ms 的自定义采样 `uxiao`。用手势操作 `refresh` 时，短拖未过阈值应保持静音，长拖超过阈值后松手应听到洞箫。工作台检查覆盖这两次拖动和其余九次点按。
+工作台中其余节点只保留动作。下表列出可用于对应控件的动作，页面转场和星球光照由应用自身绘制。
+
+| 静音节点 | 动作 |
+| --- | --- |
+| armed | 越过阈值时，应用取 168 ms 调整星球光晕 |
+| enable、reaction | pop 弹起 |
+| tab、expand、share | jump 轻抬 |
+| open、drawer、clear、detail | drag 横移 |
+| toggle、filter、branch | spring 弹性伸缩 |
+| success、collapse、read | crush 轻压 |
+| search、region、history、watch | lean 倾斜复位 |
+| copy、unstar | bounce 上下回弹 |
+
+## 在工作台修改
+
+导入 `gsy.pulse.json`，保留节点 ID。每个节点使用一段从 0 ms 开始的 `hit` 动效，曲线可选 `out`、`smooth` 或 `linear`。静音时将每个声音层设为 `mute: true`，保持动效层开启。Kit 播放时会跳过全零混音，但离线混音仍保留时长。GSY 导出脚本把未静音的声音层视为需要打包的音效，若最终样本全为零会报错，以免发布一份无声的 WAV。
+
+下拉声使用工程内嵌的原创采样。`refresh` 的 `upulse`、`uair`、`udust` 三层增益分别为 4、3、1。点按 `armed` 应只看到动作。短拖 `refresh` 应无反馈，长拖过阈值后松手才有声音。工作台检查覆盖这两次拖动及其余 24 次点按。
+
+调完后导出可编辑项目覆盖原文件。若变更有声节点，同步更新 `checks.json` 中的 `audible`、`pubspec.yaml` 的音频白名单和应用测试。静音动作仍应有 `hits: 1`。
 
 ## 重新生成
 
@@ -28,7 +40,7 @@ PULSE=../Pulse-Kit
   tool/pulse/render.dart.txt "$PULSE"
 ```
 
-脚本通过 Pulse Kit 的 `Patch.mix` 离线混音，在 `static/audio/` 生成 24 kHz 单声道 PCM16 WAV，同时将动效时长和强度写入 `lib/common/feedback/pulse_cue.dart`。保留脚本的 `.dart.txt` 后缀，让 GSY 的分析器无需加载另一个工程。应用运行时只使用生成结果。CLI 的 audible 表示播放器合成了非零 PCM，实际听感和系统静音行为仍要在设备上验证。
+脚本只为存在未静音声音层的节点调用 Pulse Kit 的 `Patch.mix`，在 `static/audio/` 生成 24 kHz 单声道 PCM16 WAV。旧文件保留在磁盘上，应用只打包 `pubspec.yaml` 列出的三个文件。各节点的 `hasAudio`、动效类型、时长、强度和曲线写入 `lib/common/feedback/pulse_cue.dart`。`PulseCue.sample` 按 Kit 的 `lib/art.dart` 公式计算位移、双轴缩放和旋转弧度。保留脚本的 `.dart.txt` 后缀，让 GSY 的分析器无需加载另一个工程。应用运行时只使用生成结果。CLI 的 audible 表示播放器合成了非零 PCM，实际听感和系统静音行为仍要在设备上验证。
 
 ## 复验 Pulse Kit
 
@@ -45,11 +57,12 @@ OUT=$(mktemp -d)
 
 ```sh
 flutter test --no-pub -r expanded test/pulse_test.dart test/studio_test.dart \
-  test/feedback_tokens_test.dart test/feedback_session_test.dart
+  test/feedback_tokens_test.dart test/feedback_session_test.dart \
+  test/silent_output_test.dart test/silent_scene_test.dart
 ```
 
 ## App 播放策略
 
-在侧栏「震动反馈」下开启「音效与动效」。默认关闭，已有的震动和 Rive 下拉仍独立工作。Android 用低延迟模式播放本地资源，iOS 使用 ambient。首次用到某个音色时才准备，连续操作只保留最新反馈，进入后台、关闭开关或空闲一分钟后释放播放器。
+在侧栏「震动反馈」下开启「音效与动效」。默认关闭，已有的震动和 Rive 下拉仍独立工作。Android 用低延迟模式播放本地资源，iOS 使用 ambient。首次用到某个音色时才准备，最多复用三个播放器。连续触发有声反馈时只播放最新一段，静音操作不会打断已触发的声音。进入后台、关闭开关或空闲一分钟后释放播放器。
 
-`GSYPulse` 将导出的缩放曲线应用于下拉指示器、底部标签、Star 和 Watch、编辑标题、搜索标题、Discussion 表情和回复等局部控件。已有的页面切换、Rail、顶部标签和列表操作保留自身视觉反馈，通过 `GSYPulse.play` 调用同一套提示音。系统要求减少动态效果时，保留声音，跳过新增缩放和自动旋转。
+`GSYPulse` 和 `GSYPulse.control` 将动作应用在对应控件上，点击范围保持不变。已有独立动画的控件可用 `GSYPulse.play` 单独播放声音。系统要求减少动态效果时，保留声音并跳过局部变换。

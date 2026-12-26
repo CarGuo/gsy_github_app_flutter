@@ -102,21 +102,15 @@ class GSYTabBarWidget extends ConsumerStatefulWidget {
 class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final PageController _pageController = PageController();
+  final _pagesKey = GlobalKey();
 
   TabController? _tabController;
 
   int _index = 0;
 
-  /// 上一次 [didChangeMetrics] 时的 canShowTwoPane 结论。
-  ///
-  /// 用来给"断点跨越"下定义：只有当次 metrics 变化让 canShowTwoPane 翻转
-  /// （compact↔expanded）时才触发 [GSYAdaptiveNavigation.migrateShellDetailStack]；
-  /// 其他细粒度 metrics 变化（键盘弹出 / statusBar 高度变化 / textScale）
-  /// 不会误触发迁移，避免用户在同分档下反复 metrics 事件里被"迁一次栈"
-  /// 抹掉 detail 页内部状态。
-  ///
-  /// 首帧未初始化时为 null；[didChangeDependencies] 里赋初值。
+  /// 8.2.4：按实际挂载的布局迁移。偏好切换并不会触发 didChangeMetrics。
   bool? _lastTwoPane;
+  bool _deferredDetail = false;
 
   /// route-topology v0.2.2：detail Navigator 侧的 shellDetail 观察者。
   ///
@@ -160,6 +154,7 @@ class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
     // 的顶层 host 才在 dispose 时清 detail 栈。detail 内嵌的 tabbar 默认
     // false，dispose 只做本地资源释放。
     if (widget.clearDetailStackOnDispose) {
+      GSYAdaptiveNavigation.instance.cancelDeferredLayout(_resumeLayout);
       GSYAdaptiveNavigation.instance.popDetailToRoot();
       GsyPerformanceTelemetry.instance.navigation.resetHome();
     }
@@ -179,64 +174,67 @@ class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_pageController.hasClients) return;
       _pageController.jumpToPage(_index);
-      // route-topology v0.2.2：断点跨越（canShowTwoPane 翻转）时，把 shellDetail
-      // 记账栈里的所有 entry 迁移到目标 Navigator，而不是直接 popDetailToRoot()
-      // 把用户当前的 detail 抹掉。
-      // 事故复盘（2026-09-04）：
-      //  - bug a：用户在 compact 打开搜索（push 到 root Navigator）→ 拉宽到
-      //    expanded → 旧实现里 detail Navigator 挂载但为空，root 栈顶 Search
-      //    盖在整块 shell 之上 → 视觉是"Search 铺满整个屏幕"。
-      //  - bug b：用户在 expanded 打开搜索（push 到 detail Navigator）→ 折窄到
-      //    compact → 旧实现里 canShowTwoPane==false 触发 popDetailToRoot()，把
-      //    detail 栈上的 Search pop 掉 → 视觉是"折一下屏搜索没了"。
-      // 修复：只有顶层 shell（[clearDetailStackOnDispose]==true 的 HomePage
-      // 那个 tabbar）负责触发跨断点迁移；detail 内嵌 tabbar 不感知全局路由拓扑。
-      if (!widget.clearDetailStackOnDispose) return;
-      final bool toTwoPane =
-          GSYAdaptiveNavigation.instance.canShowTwoPane(context);
-      // 仅在真正翻转时触发迁移。didChangeMetrics 在很多细粒度事件里都会
-      // 被触发（键盘弹出 / statusBar 高度变化 / textScale），如果每次都
-      // migrate，会把用户当前 detail 页的 State 反复重建，肉眼看着像"点
-      // 一次键盘就跳一下"。此处仅比对 canShowTwoPane 结论：翻转 → 迁移，
-      // 不翻转 → no-op。
-      if (_lastTwoPane == toTwoPane) return;
-      _lastTwoPane = toTwoPane;
-      // migrateShellDetailStack 是 async；这里不等 result（unawaited）。
-      // 若 rootNavigatorKey 未 attach 或目标 Navigator 未挂载，内部会
-      // talker.warning 后 no-op（见其内部实现），不会抛异常。
-      // ignore: unawaited_futures
+    });
+  }
+
+  void _resumeLayout() {
+    if (mounted) setState(() {});
+  }
+
+  void _syncDetailLayout(bool twoPane) {
+    if (!widget.clearDetailStackOnDispose) return;
+    final previous = _lastTwoPane;
+    _lastTwoPane = twoPane;
+    if (previous == null || (previous == twoPane && !_deferredDetail)) return;
+    // 收起内屏时根层可能还显示弹窗或预览。等首页重新可见再恢复详情，
+    // 避免把详情盖在弹窗上。期间再次展开则直接恢复到新挂载的右栏。
+    _deferredDetail = !twoPane &&
+        GSYAdaptiveNavigation.instance.hasShellDetail &&
+        ModalRoute.isCurrentOf(context) == false;
+    if (_deferredDetail) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _lastTwoPane != twoPane) return;
       GSYAdaptiveNavigation.instance
-          .migrateShellDetailStack(toTwoPane: toTwoPane);
+          .migrateShellDetailStack(toTwoPane: twoPane);
     });
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    // 顶层 shell 首次拿到 MediaQuery 时种下初始 canShowTwoPane 值，避免
-    // 首帧 didChangeMetrics 误判为"从 null 翻转到 <当前值>"触发不必要
-    // 的迁移。只在 clearDetailStackOnDispose==true 的顶层 tabbar 生效。
     if (widget.clearDetailStackOnDispose) {
-      _lastTwoPane ??=
-          GSYAdaptiveNavigation.instance.canShowTwoPane(context);
       GsyPerformanceTelemetry.instance.navigation.selectHomeTab(_index);
     }
   }
 
-  // 8.2.3：点按与横滑共用切换入口，重复选中不重播。Rail 保留原生选中动画。
+  // 8.2.4：底栏、顶栏与侧栏都由选中项触发 Kit，点按与横滑不重复反馈。
   void _selectTab(int index) {
     setState(() => _index = index);
     _tabController!.animateTo(index);
-    if (widget.type == TabType.top || _useRail) {
-      GSYPulse.play(context, PulseCue.tab);
-    }
   }
 
-  bool get _useRail =>
-      widget.type == TabType.bottom &&
-      widget.railDestinations != null &&
-      widget.railDestinations!.length == widget.tabItems!.length &&
-      GSYAdaptiveNavigation.instance.shouldUseRail(context);
+  final _drawerPulse = GlobalKey<GSYPulseState>();
+
+  bool _drawerOpen = false;
+
+  void _drawerChanged(bool opened) {
+    if (_drawerOpen == opened) return;
+    _drawerOpen = opened;
+    if (!opened) return;
+    // 8.2.4：首次点菜单时 Drawer 子树可能尚未挂载，等它加入树再播放。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _drawerOpen) _drawerPulse.currentState?.play(PulseCue.drawer);
+    });
+  }
+
+  Widget? get _drawer => widget.drawer == null
+      ? null
+      : GSYPulse(key: _drawerPulse, child: widget.drawer!);
+
+  List<Widget> _pulseTabs() => [
+    for (final (i, tab) in widget.tabItems!.indexed)
+      GSYPulse(cue: _index == i ? PulseCue.tab : null, child: tab),
+  ];
 
   _navigationPageChanged(index) {
     if (_index == index) {
@@ -330,7 +328,7 @@ class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
           title: widget.title,
           bottom: TabBar(
               controller: _tabController,
-              tabs: widget.tabItems!,
+              tabs: _pulseTabs(),
               isScrollable: true,
               indicatorColor: widget.indicatorColor,
               onTap: _navigationTapClick),
@@ -344,132 +342,103 @@ class _GSYTabBarState extends ConsumerState<GSYTabBarWidget>
       );
     }
 
-    ///底部tab bar
-    // 是否走 rail 由全局注入的 GSYAdaptiveNavigationDelegate 说了算。
-    // 默认实现在 [MaterialAdaptiveNavigationDelegate.shouldUseRail]，
-    // 用 Material 3 window size class：非 compact 就切 rail。
-    // 想换 5 档断点 / 平台策略只需要 setDelegate 一行代码，本文件不必再改。
     final adaptiveNav = GSYAdaptiveNavigation.instance;
+    final destinations = widget.railDestinations;
+    final adaptive = destinations != null &&
+        destinations.length == widget.tabItems!.length;
+    final useRail = adaptive && adaptiveNav.shouldUseRail(context);
+    if (adaptive) {
+      // 全屏路由覆盖首页时，Riverpod 暂停了随 TickerMode 变化的 watch。
+      // 详情可能就在这时需要迁回内屏，独立监听这一个偏好。
+      ref.listen(appForceFullScreenDetailStateProvider, (_, _) => setState(() {}));
+    }
+    final wantsDetail = adaptive &&
+        !ref.read(appForceFullScreenDetailStateProvider) &&
+        adaptiveNav.canShowTwoPane(context);
+    final pending = widget.clearDetailStackOnDispose &&
+        _lastTwoPane != null && wantsDetail != _lastTwoPane &&
+        adaptiveNav.deferWhileDetailCovered(_resumeLayout);
+    final showDetail = pending ? _lastTwoPane! : wantsDetail;
+    _syncDetailLayout(showDetail);
 
-    // P1 阶段只切换导航容器（Rail vs BottomTabBar），
-    // 卡片限宽推迟到 P2 逐页处理：直接对整 tabView 限宽会
-    // 让 MyPage 顶部 5 列 stats 在 720dp 下右侧溢出。
-    final Widget pageBody = PageView(
+    // 8.2.4：分栏与 Rail 分开决策。中等宽度的内屏把导航放在底部，
+    // 让列表与详情沿折痕排列。开关只调整详情，保留左侧 PageView。
+    final pages = PageView(
+      key: _pagesKey,
       controller: _pageController,
       onPageChanged: _navigationPageChanged,
       children: widget.tabViews!,
     );
-
-    if (_useRail) {
-      // medium / expanded 尺寸走 rail：
-      // 具体 rail 长什么样、要不要 scroll 兜底、图标高亮色如何配都在 delegate 里，
-      // 本 widget 只负责外层 Scaffold + Row 拼装 + tab/pageview 联动，
-      // 不感知 Material NavigationRail / 第三方 adaptive shell 的实现差异。
-      //
-      // P2 §2 引入 Master-Detail：只有 delegate 判定 canShowTwoPane 时才把
-      // pageBody 装进"master + detail"两列，用 flex 42:58 对齐
-      // [GSYBreakpoints.masterMaxRatio]。判定失败（compact / medium / 用户
-      // 打开 forceFullScreenDetail）时保持单栏，避免把 medium 的 5 列 stats
-      // 挤到 350dp 以内。
-      //
-      // M1 修复（reviewer 2026-09-02）：显式 `ref.watch` 强制全屏偏好，
-      // 让 HomeDrawer SwitchListTile 翻转后**立刻**驱动 shell rebuild、
-      // Row 双栏分支消失回退单栏。此前 delegate 单例镜像不通知 shell，
-      // 会出现 "翻开关但双栏 UI 保留" 的错位。canShowTwoPane 内部已经
-      // 读同一个 delegate 状态，这里再 `&&` 一次 forceFull 只是**订阅**
-      // provider 变更 —— 值本身与 canShowTwoPane 结论等价。
-      final bool forceFull =
-          ref.watch(appForceFullScreenDetailStateProvider);
-      final bool showTwoPane =
-          !forceFull && adaptiveNav.canShowTwoPane(context);
-      final Widget content = showTwoPane
-          ? Row(
-              children: [
-                Expanded(
-                  flex: 42,
-                  child: pageBody,
-                ),
-                const VerticalDivider(width: 1, thickness: 1),
-                Expanded(
-                  flex: 58,
-                  child: ClipRect(
-                    child: _PerformanceDetailScope(
-                      observer: _detailPerformanceObserver,
-                      child: Navigator(
-                        key: adaptiveNav.detailNavigatorKey,
-                        // route-topology v0.2.2：detail Navigator 挂**独立**的
-                        // shellDetail observer 实例，让"detail 侧 pop"能同步
-                        // shell 记账栈；不能复用 root 侧那份，Flutter framework
-                        // 在 NavigatorState.initState 里 assert 一个 observer
-                        // 只能绑一个 Navigator（详见 [GSYAdaptiveNavigation
-                        // .createShellDetailObserver] 注释）。
-                        observers: [
-                          _detailShellDetailObserver,
-                          _detailPerformanceObserver,
-                        ],
-                        onGenerateRoute: (settings) =>
-                            GSYTwoPaneDetailPlaceholderRoute(
-                          settings: settings,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          : pageBody;
-
-      return Scaffold(
-          drawer: widget.drawer,
-          appBar: AppBar(
-            backgroundColor: Theme.of(context).primaryColor,
-            title: widget.title,
-          ),
-          body: SafeArea(
-            top: false,
-            bottom: false,
-            child: Row(
-              children: [
-                adaptiveNav.buildRail(
-                  context: context,
-                  destinations: widget.railDestinations!,
-                  selectedIndex: _index,
-                  onSelected: _navigationTapClick,
-                  indicatorColor: widget.indicatorColor,
-                  backgroundColor: Theme.of(context).primaryColor,
-                ),
-                const VerticalDivider(width: 1, thickness: 1),
-                Expanded(child: content),
-              ],
+    final detail = showDetail
+        ? ClipRect(
+            child: _PerformanceDetailScope(
+              observer: _detailPerformanceObserver,
+              child: Navigator(
+                key: adaptiveNav.detailNavigatorKey,
+                observers: [
+                  _detailShellDetailObserver,
+                  _detailPerformanceObserver,
+                ],
+                onGenerateRoute: (settings) =>
+                    GSYTwoPaneDetailPlaceholderRoute(settings: settings),
+              ),
             ),
-          ));
+          )
+        : null;
+    // 右栏仍在编辑时，把原 Navigator 临时铺满外屏，避免销毁输入框。
+    if (pending && detail != null) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [Offstage(child: pages), detail],
+      );
     }
+    final content = adaptiveNav.delegate.buildPanes(context, pages, detail);
 
     return Scaffold(
-        drawer: widget.drawer,
-        appBar: AppBar(
-          backgroundColor: Theme.of(context).primaryColor,
-          title: widget.title,
-        ),
-        body: pageBody,
-        bottomNavigationBar: Material(
-          //为了适配主题风格，包一层Material实现风格套用
-          color: Theme.of(context).primaryColor, //底部导航栏主题颜色
-          child: SafeArea(
-            child: GSYTab.TabBar(
-              //TabBar导航标签，底部导航放到Scaffold的bottomNavigationBar中
-              controller: _tabController,
-              //配置控制器
-              tabs: [
-                for (final (i, tab) in widget.tabItems!.indexed)
-                  GSYPulse(cue: _index == i ? PulseCue.tab : null, child: tab),
-              ],
-              indicatorColor: widget.indicatorColor,
-              onDoubleTap: _navigationDoubleTapClick,
-              onTap: _navigationTapClick, //tab标签的下划线颜色
+      drawer: _drawer,
+      onDrawerChanged: _drawerChanged,
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).primaryColor,
+        title: widget.title,
+      ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: useRail
+            ? Row(
+                children: [
+                  adaptiveNav.buildRail(
+                    context: context,
+                    destinations: destinations,
+                    selectedIndex: _index,
+                    onSelected: _navigationTapClick,
+                    indicatorColor: widget.indicatorColor,
+                    backgroundColor: Theme.of(context).primaryColor,
+                  ),
+                  const VerticalDivider(width: 1, thickness: 1),
+                  Expanded(child: content),
+                ],
+              )
+            : content,
+      ),
+      bottomNavigationBar: useRail
+          ? null
+          : Material(
+              color: Theme.of(context).primaryColor,
+              // 有实体铰链时，底栏留在列表侧，避免中间按钮被遮挡。
+              child: DisplayFeatureSubScreen(
+                child: SafeArea(
+                  child: GSYTab.TabBar(
+                    controller: _tabController,
+                    tabs: _pulseTabs(),
+                    indicatorColor: widget.indicatorColor,
+                    onDoubleTap: _navigationDoubleTapClick,
+                    onTap: _navigationTapClick,
+                  ),
+                ),
+              ),
             ),
-          ),
-        ));
+    );
   }
 }
 

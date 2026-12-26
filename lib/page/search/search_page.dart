@@ -229,9 +229,9 @@ class _SearchPageState extends State<SearchPage>
     }
   }
 
-  _search() {
+  _search([PulseCue cue = PulseCue.search]) {
     if (searchBLoC.textEditingController.text.trim().isNotEmpty) {
-      GSYPulse.play(context, PulseCue.search, target: _searchPulse.currentState);
+      _searchPulse.currentState?.play(cue);
     }
     _resolveSelectIndex();
     // History persistence stays in SearchBLoC; this existing delayed reload is
@@ -251,7 +251,7 @@ class _SearchPageState extends State<SearchPage>
     searchBLoC.textEditingController.text = query;
     searchBLoC.textEditingController.selection =
         TextSelection.collapsed(offset: query.length);
-    _search();
+    _search(PulseCue.history);
   }
 
   Future<void> _onHistoryClear() async {
@@ -283,6 +283,7 @@ class _SearchPageState extends State<SearchPage>
     setState(() {
       _history = const [];
     });
+    _searchPulse.currentState?.play(PulseCue.clear);
   }
 
   @override
@@ -373,21 +374,39 @@ class _SearchPageState extends State<SearchPage>
     return Scaffold(
       resizeToAvoidBottomInset: false,
       ///右侧 Drawer
+      onEndDrawerChanged: (opened) {
+        if (opened) _searchPulse.currentState?.play(PulseCue.drawer);
+      },
       endDrawer: GSYSearchDrawer(
         (String? type) {
           ///排序类型
+          if (searchBLoC.type != type) {
+            _searchPulse.currentState?.play(
+              type == null || type.isEmpty ? PulseCue.clear : PulseCue.filter,
+            );
+          }
           searchBLoC.type = type;
           Navigator.pop(context);
           _resolveSelectIndex();
         },
         (String? sort) {
           ///排序状态
+          if (searchBLoC.sort != sort) {
+            _searchPulse.currentState?.play(
+              sort == null || sort.isEmpty ? PulseCue.clear : PulseCue.filter,
+            );
+          }
           searchBLoC.sort = sort;
           Navigator.pop(context);
           _resolveSelectIndex();
         },
         (String? language) {
           ///过滤语言
+          if (searchBLoC.language != language) {
+            _searchPulse.currentState?.play(
+              language == null || language.isEmpty ? PulseCue.clear : PulseCue.filter,
+            );
+          }
           searchBLoC.language = language;
           Navigator.pop(context);
           _resolveSelectIndex();

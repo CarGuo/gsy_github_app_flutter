@@ -25,7 +25,8 @@ class GSYSelectItemWidget extends StatefulWidget
 
   const new(
     this.itemNames,
-    this.selectItemChanged, {super.key, 
+    this.selectItemChanged, {
+    super.key,
     this.elevation = 5.0,
     this.height = 70.0,
     this.shape,
@@ -43,52 +44,30 @@ class GSYSelectItemWidget extends StatefulWidget
 
 class _GSYSelectItemWidgetState extends State<GSYSelectItemWidget> {
   int selectIndex = 0;
-  int preSelIndex = 0;
-  List keys = [false,false];
 
-  new();
-
-
-  @override
-  void initState() {
-    super.initState();
-    keys = widget.itemNames.map((e) => false).toList();
-  }
-
-  _renderItem(String name, int index) {
-    var style = index == selectIndex
-        ? GSYConstant.middleTextWhite
-        : GSYConstant.middleSubLightText;
-    if(preSelIndex!=index && index == selectIndex){
-      //说明此项是变项,key值取反
-      keys[index] = !keys[index];
-    }
+  // 8.2.4：Kit 驱动选中项；不再在 build 中翻转键，避免重建重播或双重缩放。
+  Widget _renderItem(String name, int index) {
+    final selected = selectIndex == index;
     return Expanded(
-      child: AnimatedSwitcher(
-        transitionBuilder: (child, anim) {
-          return ScaleTransition(scale: anim, child: child);
-        },
-        duration: const Duration(milliseconds: 300),
+      child: GSYPulse(
+        cue: selected ? PulseCue.filter : null,
         child: RawMaterialButton(
-            key: ValueKey(keys[index]),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            constraints: const BoxConstraints(minWidth: 0.0, minHeight: 0.0),
-            padding: const EdgeInsets.all(10.0),
-            child: Text(
-              name,
-              style: style,
-              textAlign: TextAlign.center,
-            ),
-            onPressed: () {
-              if (selectIndex != index) {
-                GSYPulse.play(context, PulseCue.toggle);
-                widget.selectItemChanged?.call(index);
-              }
-              setState(() {
-                preSelIndex = selectIndex;
-                selectIndex = index;
-              });
-            }),
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          constraints: const BoxConstraints(minWidth: 0.0, minHeight: 0.0),
+          padding: const EdgeInsets.all(10.0),
+          onPressed: () {
+            if (selected) return;
+            setState(() => selectIndex = index);
+            widget.selectItemChanged?.call(index);
+          },
+          child: Text(
+            name,
+            style: selected
+                ? GSYConstant.middleTextWhite
+                : GSYConstant.middleSubLightText,
+            textAlign: TextAlign.center,
+          ),
+        ),
       ),
     );
   }
@@ -100,8 +79,13 @@ class _GSYSelectItemWidgetState extends State<GSYSelectItemWidget> {
         list.add(_renderItem(widget.itemNames[i], i));
       } else {
         list.add(_renderItem(widget.itemNames[i], i));
-        list.add(Container(
-            width: 1.0, height: 25.0, color: GSYColors.subLightTextColor));
+        list.add(
+          Container(
+            width: 1.0,
+            height: 25.0,
+            color: GSYColors.subLightTextColor,
+          ),
+        );
       }
     }
     return list;
@@ -110,15 +94,15 @@ class _GSYSelectItemWidgetState extends State<GSYSelectItemWidget> {
   @override
   Widget build(BuildContext context) {
     return GSYCardItem(
-        elevation: widget.elevation,
-        margin: widget.margin,
-        color: Theme.of(context).primaryColor,
-        shape: widget.shape ??
-            const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(4.0)),
-            ),
-        child: Row(
-          children: _renderList(),
-        ));
+      elevation: widget.elevation,
+      margin: widget.margin,
+      color: Theme.of(context).primaryColor,
+      shape:
+          widget.shape ??
+          const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(4.0)),
+          ),
+      child: Row(children: _renderList()),
+    );
   }
 }

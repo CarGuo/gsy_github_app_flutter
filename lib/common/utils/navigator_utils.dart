@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_adaptive_shell.dart';
 import 'package:gsy_github_app_flutter/model/common_list_datatype.dart';
@@ -147,7 +146,7 @@ class NavigatorUtils {
     return _openDetailOrRouter(
       context,
       routeName: 'repos/$userName/$reposName',
-      pageBuilder: (_) => RepositoryDetailPage(userName!, reposName!),
+      pageBuilder: RepositoryDetailPage.routeBuilder(userName!, reposName!),
     );
   }
 
@@ -437,14 +436,11 @@ class NavigatorUtils {
     // 写成 route settings.name 会得到 `'release/null/null'` 这种脏 key，
     // 反过来污染 talker / observer / 埋点。这里做一次基线兜底，把 `/null`
     // 段替换成 `/-`，caller 无需改签名（reviewer N3，2026-09-03）。
-    // 8.2.3：只在入口触发。折叠姿态迁移时重放 builder 不会再播。
-    GSYPulse.play(context, PulseCue.open);
     final sanitizedRouteName = routeName.replaceAll('/null', '/-');
     final adaptiveNav = GSYAdaptiveNavigation.instance;
-    // 统一包一层 pageContainer（禁字体缩放 + 抑制 overscroll），保持与旧签名
-    // 语义一致。builder 每次被 route 触发都会重新执行，因此断点迁移重放时
-    // 也会走这层容器。
+    // 8.2.4：入场交给页面路由。迁移重建时不再横移整页或触发按钮反馈。
     Widget wrapped(BuildContext ctx) => pageContainer(pageBuilder(ctx), ctx);
+
     // 把 entry 登记到 shell 记账栈，供 [GSYAdaptiveNavigation.migrateShellDetailStack]
     // 断点迁移时重放。**不论 push 到 root 还是 detail 都要记账**：
     // - compact 分档下 push 到 root，用户拉屏到 expanded 后需要迁到 detail；
@@ -509,35 +505,9 @@ class NavigatorUtils {
         });
   }
 
-  /// 分档 dialog：**永远是 dialog**，不升格成路由页。
-  ///
-  /// 行为差异仅一处：
-  /// - `expanded` 分档（[GSYAdaptiveNavigation.canShowTwoPane] 为 true）走
-  ///   `showDialog(useRootNavigator: false)`，dialog 就地盖在 caller `context`
-  ///   最近的 Navigator 上（一般是右列 detail Navigator 或 rail 所在 shell 根）；
-  /// - `compact` / `medium` / `forceFullScreenDetail` 分档 `useRootNavigator: true`，
-  ///   保持旧行为（root Navigator，视觉零回归）。
-  ///
-  /// 参数：
-  /// - [routeName]：必填，kebab-case，需以 `dialog-` 前缀开头。此值仅作为
-  ///   `RouteSettings.name` 传给 dialog route，用于 observer / talker 日志辨识。
-  /// - [builder]：dialog 内容。
-  /// - [barrierDismissible]：透传到 [showDialog]。
-  ///
-  /// 只处理**真正的 dialog** 场景（AlertDialog / 卡片式 dialog 等）。**bottom
-  /// sheet 场景不走本方法**，因为 bottom sheet 有自己的 `showModalBottomSheet`
-  /// 展示器，caller 应直接调用并显式传 `useRootNavigator: !expanded`（示例见
-  /// [repository_detail_issue_list_page.dart](file:///d:/workspace/project/gsy_github_app_flutter/lib/page/repos/repository_detail_issue_list_page.dart)
-  /// 的 issue filter）。
-  ///
-  /// 历史（2026-09-07 拍板订正）：本方法早期把 expanded 分档"升格为 detail pane
-  /// 完整页面"，通过 `_AdaptiveDialogPage`(Scaffold+AppBar) push 到详情 Navigator。
-  /// 该方案违反 dialog 语义，且 [IssueEditDialog](file:///d:/workspace/project/gsy_github_app_flutter/lib/page/issue/issue_edit_dIalog.dart)
-  /// 之类 dialog-barrier 场景硬编码内容会在 pane 里 overflow（截图证据见提交
-  /// message）。现在退回到"永远是 dialog + `useRootNavigator: false`"这条平台
-  /// 自带的正确解法。同期把 `compactPresenter` 参数一并删除：bottom sheet 场景
-  /// 由 caller 自己 `showModalBottomSheet(useRootNavigator: !expanded)`，不再
-  /// 走本 dispatcher。
+  /// 详情弹窗随所在导航栈显示。普通单栏使用根导航，分栏和仍有弹窗的
+  /// 临时单栏保留调用页面的导航栈。底部抽屉也使用同一个 useRootForModal 判断。
+  /// [routeName] 以 dialog- 开头，仅供路由观察和诊断。
   static Future<T?> showAdaptiveGSYDialog<T extends Object?>({
     required BuildContext context,
     required String routeName,
@@ -546,12 +516,10 @@ class NavigatorUtils {
   }) {
     assert(routeName.startsWith('dialog-'),
         'showAdaptiveGSYDialog routeName 必须以 dialog- 前缀开头，实际=$routeName');
-    final expanded =
-        GSYAdaptiveNavigation.instance.canShowTwoPane(context);
     return showDialog<T>(
       context: context,
       barrierDismissible: barrierDismissible,
-      useRootNavigator: !expanded,
+      useRootNavigator: GSYAdaptiveNavigation.instance.useRootForModal(context),
       routeSettings: RouteSettings(name: routeName),
       builder: (dialogCtx) {
         // 2026-10 FPR-117: inherit the navigator's live metrics instead of a

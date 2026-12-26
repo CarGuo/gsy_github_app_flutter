@@ -13,6 +13,7 @@ import 'package:gsy_github_app_flutter/page/discussion/release_footer.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_card_item.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_icon_text.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_reaction_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_title_bar.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_user_icon_widget.dart';
 import 'package:gsy_github_app_flutter/widget/markdown/gsy_markdown_widget.dart';
@@ -39,6 +40,11 @@ class DiscussionDetailPage extends StatefulWidget {
   final String reposName;
   final int number;
   final bool needHomeIcon;
+  final Future<QueryResult>? Function(String, String, int) getDiscussion;
+  final Future<QueryResult>? Function({
+    required String discussionId,
+    required String body,
+  }) addComment;
 
   const new(
     this.owner,
@@ -46,6 +52,8 @@ class DiscussionDetailPage extends StatefulWidget {
     this.number, {
     super.key,
     this.needHomeIcon = false,
+    this.getDiscussion = gql.getDiscussion,
+    this.addComment = gql.addDiscussionComment,
   });
 
   @override
@@ -103,7 +111,7 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
       _errorText = null;
     });
     try {
-      final QueryResult? res = await gql.getDiscussion(
+      final QueryResult? res = await widget.getDiscussion(
           widget.owner, widget.reposName, widget.number);
       if (!mounted) return;
       if (res == null || res.hasException) {
@@ -1001,7 +1009,7 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
     String content, {
     required bool add,
     required bool isBody,
-    GSYPulseState? target,
+    required ValueChanged<PulseCue> feedback,
   }) async {
     if (_reactionInflight.contains(subjectId)) return;
     final l = context.l10n;
@@ -1050,8 +1058,7 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
       });
       // 8.2.3：只在服务端确认目标后反馈，避免乐观更新和回滚重复触发。
       if (subject?['id'] == subjectId) {
-        GSYPulse.play(context, add ? PulseCue.reaction : PulseCue.toggle,
-            target: target);
+        feedback(add ? PulseCue.reaction : PulseCue.toggle);
       }
     } catch (e, s) {
       if (!mounted) return;
@@ -1112,62 +1119,72 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
     List<ReactionSummary> groups, {
     required bool isBody,
   }) {
-    final theme = Theme.of(context);
-    final l = context.l10n;
-    final List<ReactionSummary> visible =
-        groups.where((r) => r.count > 0).toList(growable: false);
-    final Widget addBtn = _buildAddReactionButton(context, subjectId,
-        isBody: isBody, groups: groups);
+    return GSYReactionPulse(
+      key: ValueKey(subjectId),
+      builder: (targets) {
+        void openPicker() => _openReactionPicker(
+          subjectId,
+          _reactionsForSubject(subjectId, isBody: isBody),
+          isBody: isBody,
+          targets: targets,
+        );
 
-    if (visible.isEmpty) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: InkWell(
-          onTap: () => _openReactionPicker(subjectId, groups, isBody: isBody),
-          onLongPress: () =>
-              _openReactionPicker(subjectId, groups, isBody: isBody),
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.add_reaction_outlined,
-                    size: 16, color: theme.hintColor),
-                const SizedBox(width: 4),
-                Text(l.discussion_reaction_add,
-                    style: GSYConstant.smallSubLightText),
-              ],
-            ),
+        final visible = groups.where((r) => r.count > 0);
+        if (visible.isEmpty) {
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: targets.bind(InkWell(
+              onTap: openPicker,
+              onLongPress: openPicker,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.add_reaction_outlined,
+                        size: 16, color: Theme.of(context).hintColor),
+                    const SizedBox(width: 4),
+                    Text(context.l10n.discussion_reaction_add,
+                        style: GSYConstant.smallSubLightText),
+                  ],
+                ),
+              ),
+            )),
+          );
+        }
+
+        return GestureDetector(
+          onLongPress: openPicker,
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final r in visible)
+                targets.bind(
+                  _buildReactionChip(context, r,
+                    onTap: () => _toggleReaction(subjectId, r.content,
+                        add: !r.viewerHasReacted, isBody: isBody,
+                        feedback: targets.feedback(r.content)),
+                    onLongPress: openPicker,
+                  ),
+                  content: r.content,
+                ),
+              targets.bind(_buildAddReactionButton(context, openPicker)),
+            ],
           ),
-        ),
-      );
-    }
-
-    return GestureDetector(
-      onLongPress: () =>
-          _openReactionPicker(subjectId, groups, isBody: isBody),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 4,
-        children: [
-          for (final r in visible)
-            _buildReactionChip(context, subjectId, r, isBody: isBody),
-          addBtn,
-        ],
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildAddReactionButton(BuildContext context, String subjectId,
-      {required bool isBody, required List<ReactionSummary> groups}) {
+  Widget _buildAddReactionButton(BuildContext context, VoidCallback openPicker) {
     final theme = Theme.of(context);
     final l = context.l10n;
     return Tooltip(
       message: l.discussion_reaction_add,
       child: InkWell(
-        onTap: () => _openReactionPicker(subjectId, groups, isBody: isBody),
+        onTap: openPicker,
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1185,9 +1202,9 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
 
   Widget _buildReactionChip(
     BuildContext context,
-    String subjectId,
     ReactionSummary r, {
-    required bool isBody,
+    required VoidCallback onTap,
+    required VoidCallback onLongPress,
   }) {
     final theme = Theme.of(context);
     final l = context.l10n;
@@ -1198,45 +1215,36 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
     final Color background = selected
         ? theme.primaryColor.withValues(alpha: 0.08)
         : Colors.transparent;
-    return GSYPulse(
-      key: ValueKey((subjectId, r.content)),
-      child: Builder(
-        builder: (chip) => Semantics(
-          button: true,
-          selected: selected,
-          label: l.discussion_reaction_a11y(_reactionA11yLabel(context, r.content),
-              r.count),
-          child: InkWell(
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: l.discussion_reaction_a11y(_reactionA11yLabel(context, r.content),
+          r.count),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        onLongPress: onLongPress,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: background,
             borderRadius: BorderRadius.circular(16),
-            onTap: () => _toggleReaction(subjectId, r.content,
-                add: !selected, isBody: isBody,
-                target: chip.findAncestorStateOfType<GSYPulseState>()),
-            onLongPress: () => _openReactionPicker(
-                subjectId, _reactionsForSubject(subjectId, isBody: isBody),
-                isBody: isBody),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: background,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: borderColor, width: 0.5),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(r.emoji, style: const TextStyle(fontSize: 14)),
-                  const SizedBox(width: 4),
-                  Text('${r.count}',
-                      style: GSYConstant.smallSubLightText.copyWith(
-                        color: selected
-                            ? theme.primaryColor
-                            : theme.textTheme.bodySmall?.color,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.normal,
-                      )),
-                ],
-              ),
-            ),
+            border: Border.all(color: borderColor, width: 0.5),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(r.emoji, style: const TextStyle(fontSize: 14)),
+              const SizedBox(width: 4),
+              Text('${r.count}',
+                  style: GSYConstant.smallSubLightText.copyWith(
+                    color: selected
+                        ? theme.primaryColor
+                        : theme.textTheme.bodySmall?.color,
+                    fontWeight:
+                        selected ? FontWeight.w600 : FontWeight.normal,
+                  )),
+            ],
           ),
         ),
       ),
@@ -1248,6 +1256,7 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
     String subjectId,
     List<ReactionSummary> current, {
     required bool isBody,
+    required GSYReactionPulseState targets,
   }) {
     final Map<String, ReactionSummary> byContent = <String, ReactionSummary>{
       for (final r in current) r.content: r,
@@ -1283,7 +1292,8 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
                           final bool selected =
                               byContent[c]?.viewerHasReacted ?? false;
                           _toggleReaction(subjectId, c,
-                              add: !selected, isBody: isBody);
+                              add: !selected, isBody: isBody,
+                              feedback: targets.feedback(c));
                         },
                         theme: theme,
                       ),
@@ -1348,20 +1358,22 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
   /// 底部操作区：当前只挂"回复"按钮（对齐 issue_detail 的 `_getBottomWidget`
   /// 里回复入口的视觉位置）。
   ///
-  /// - 仅在 discussion 加载成功后出现；loading / error / not-found 态返回空
+  /// - 8.2.4：首次加载、失败或找不到讨论时隐藏。分页回复成功后会重拉，
+  ///   此时保留同一个控件并禁用，避免卸载正在播放确认动效的 Pulse。
   /// - locked discussion 在 GitHub 侧禁止新评论，这里一并隐藏回复入口，与
   ///   web 行为对齐（锁定的 discussion 底部没有评论框）
   List<Widget> _buildFooterButtons() {
-    if (_loading || _errorText != null || _discussion == null) {
+    if (_errorText != null || _discussion == null) {
       return const <Widget>[];
     }
     final bool locked = (_discussion!['locked'] as bool?) ?? false;
     if (locked) return const <Widget>[];
     return <Widget>[
-      TextButton(
-        onPressed: _replyDiscussion,
-        child: GSYPulse(
-          key: _replyPulse,
+      GSYPulse(
+        highlightResult: true,
+        key: _replyPulse,
+        child: TextButton(
+          onPressed: _loading ? null : _replyDiscussion,
           child: Text(context.l10n.discussion_reply,
               style: GSYConstant.smallText),
         ),
@@ -1417,7 +1429,7 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
     final NavigatorState localNav = Navigator.of(context);
     CommonUtils.showLoadingDialog(context);
     try {
-      final QueryResult? res = await gql.addDiscussionComment(
+      final QueryResult? res = await widget.addComment(
         discussionId: discussionId,
         body: content.trim(),
       );
@@ -1479,8 +1491,8 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
         // 乐观 append 会导致 loadMore 重复）——退化为整页重拉兜底
         _load();
       }
-      if (newComment?['id'] is String) {
-        GSYPulse.play(context, PulseCue.success, target: _replyPulse.currentState);
+      if (newComment?['id'] case String id when id.isNotEmpty) {
+        _replyPulse.currentState?.play(PulseCue.send);
       }
     } catch (e, s) {
       if (!mounted) {

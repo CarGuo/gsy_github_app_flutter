@@ -129,7 +129,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get home_pulse_prompt_body =>
-      'タブの切り替え、引っ張って更新、リアクションなどの操作に、短い効果音とアニメーションが付きます。ホームのサイドバーでいつでも変更できます。';
+      '普段の操作は小さなアニメーションだけです。指を離して更新したときや、スターの追加や投稿の送信に成功したときだけ、控えめな効果音が鳴ります。ホームのサイドバーでいつでも変更できます。';
 
   @override
   String get home_pulse_keep_off => 'オフのまま';
@@ -268,7 +268,38 @@ class AppLocalizationsJa extends AppLocalizations {
   String get home_my => 'マイ';
 
   @override
-  String get trend_user_title => '中国ユーザートレンド';
+  String get trend_user_title => 'ユーザートレンド';
+
+  @override
+  String get trend_user_select_country => '国を選択';
+
+  @override
+  String trend_user_auto(String country) {
+    return 'アプリの言語に合わせる（$country）';
+  }
+
+  @override
+  String trend_user_country(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'CN': '中国',
+      'US': 'アメリカ',
+      'JP': '日本',
+      'KR': '韓国',
+      'GB': 'イギリス',
+      'IN': 'インド',
+      'DE': 'ドイツ',
+      'FR': 'フランス',
+      'CA': 'カナダ',
+      'AU': 'オーストラリア',
+      'BR': 'ブラジル',
+      'SG': 'シンガポール',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get trend_user_retry => '読み込めませんでした。タップして再試行';
 
   @override
   String get trend_day => '今日';
@@ -1535,5 +1566,5 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get home_force_full_screen_detail_subtitle =>
-      '大画面でも詳細を全画面で表示し、二列表示を無効化します';
+      '詳細を常に全画面で開きます。オフにすると、十分な幅のある大画面や折りたたみ端末の内側画面で一覧と詳細を並べて表示します。';
 }

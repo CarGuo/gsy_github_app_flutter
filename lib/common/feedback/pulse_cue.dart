@@ -2,28 +2,98 @@
 // Edit the Pulse Kit project and run the exporter to change sound or motion.
 import 'dart:math' as math;
 
-enum PulseCue {
-  enable(Duration(milliseconds: 275), 31),
-  tab(Duration(milliseconds: 205), 24),
-  armed(Duration(milliseconds: 210), 23),
-  refresh(Duration(milliseconds: 325), 32),
-  star(Duration(milliseconds: 355), 49),
-  open(Duration(milliseconds: 230), 19),
-  toggle(Duration(milliseconds: 185), 22),
-  success(Duration(milliseconds: 290), 33),
-  reaction(Duration(milliseconds: 260), 38),
-  search(Duration(milliseconds: 230), 21);
+enum PulseMotion { pop, jump, drag, spring, crush, lean, bounce }
 
-  new(this.duration, this._amount);
+enum _Curve { out, smooth, linear }
+
+class PulseFrame {
+  const new({
+    this.dx = 0,
+    this.dy = 0,
+    this.scaleX = 1,
+    this.scaleY = 1,
+    this.radians = 0,
+  });
+
+  final double dx;
+  final double dy;
+  final double scaleX;
+  final double scaleY;
+  final double radians;
+}
+
+enum PulseCue {
+  enable(Duration(milliseconds: 275), .pop, 31, .out),
+  tab(Duration(milliseconds: 205), .jump, 5, .out),
+  armed(Duration(milliseconds: 168), .pop, 23, .out),
+  refresh(Duration(milliseconds: 450), .pop, 32, .out, hasAudio: true),
+  star(Duration(milliseconds: 355), .jump, 8, .out, hasAudio: true),
+  open(Duration(milliseconds: 230), .drag, 4, .smooth),
+  toggle(Duration(milliseconds: 185), .spring, 22, .out),
+  success(Duration(milliseconds: 290), .crush, 20, .smooth),
+  reaction(Duration(milliseconds: 260), .pop, 38, .out),
+  search(Duration(milliseconds: 230), .lean, 18, .smooth),
+  drawer(Duration(milliseconds: 260), .drag, 5, .smooth),
+  filter(Duration(milliseconds: 175), .spring, 15, .out),
+  region(Duration(milliseconds: 235), .lean, 19, .smooth),
+  clear(Duration(milliseconds: 180), .drag, 4, .smooth),
+  history(Duration(milliseconds: 210), .lean, 16, .smooth),
+  expand(Duration(milliseconds: 235), .jump, 6, .out),
+  collapse(Duration(milliseconds: 210), .crush, 15, .smooth),
+  copy(Duration(milliseconds: 235), .bounce, 9, .linear),
+  share(Duration(milliseconds: 260), .jump, 7, .out),
+  branch(Duration(milliseconds: 205), .spring, 18, .out),
+  watch(Duration(milliseconds: 245), .lean, 21, .smooth),
+  unstar(Duration(milliseconds: 240), .bounce, 11, .linear),
+  send(Duration(milliseconds: 295), .jump, 8, .out, hasAudio: true),
+  read(Duration(milliseconds: 200), .crush, 16, .smooth),
+  detail(Duration(milliseconds: 245), .drag, 4, .smooth);
+
+  new(
+    this.duration,
+    this.motion,
+    this._amount,
+    this._curve, {
+    this.hasAudio = false,
+  });
 
   final Duration duration;
+  final PulseMotion motion;
+  final bool hasAudio;
   final int _amount;
+  final _Curve _curve;
 
-  // Pulse Kit 2.2.1 lib/art.dart, pop with the out curve.
-  double scale(double progress) {
-    if (progress <= 0 || progress >= 1) return 1;
-    final t = 1 - (1 - progress) * (1 - progress);
-    final elastic = math.sin(t * 12) * (1 - t) * (1 - t) * (_amount / 100);
-    return 1 + elastic * .29;
+  // Pulse Kit 2.2.1 lib/art.dart. Keep both endpoints at rest.
+  PulseFrame sample(double progress) {
+    if (progress <= 0 || progress >= 1) return const PulseFrame();
+    final t = switch (_curve) {
+      .out => 1 - (1 - progress) * (1 - progress),
+      .smooth => progress * progress * (3 - 2 * progress),
+      .linear => progress,
+    };
+    final f = _amount / 100;
+    final elastic = math.sin(t * 12) * (1 - t) * (1 - t) * f;
+    switch (motion) {
+      case .pop:
+        final scale = 1 + elastic * .29;
+        return PulseFrame(scaleX: scale, scaleY: scale);
+      case .jump:
+        final lift = math.sin(math.pi * t) * f;
+        return PulseFrame(dy: -lift * 66, scaleY: 1 + lift * .08);
+      case .drag:
+        return PulseFrame(dx: -elastic * 126);
+      case .spring:
+        return PulseFrame(scaleX: 1 + elastic * .28, scaleY: 1 - elastic * .28);
+      case .crush:
+        return PulseFrame(
+          dy: elastic * 18,
+          scaleX: 1 + elastic * .09,
+          scaleY: 1 - elastic * .33,
+        );
+      case .lean:
+        return PulseFrame(radians: elastic * .42);
+      case .bounce:
+        return PulseFrame(dy: math.sin(17 * t) * (1 - t) * f * 29);
+    }
   }
 }

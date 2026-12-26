@@ -3,7 +3,6 @@ import 'package:flutter_redux/flutter_redux.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gsy_github_app_flutter/common/config/config.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
-import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/repositories/issue_repository.dart';
 import 'package:gsy_github_app_flutter/common/repositories/repos_repository.dart';
 import 'package:gsy_github_app_flutter/common/local/local_storage.dart';
@@ -56,6 +55,46 @@ class HomeDrawer extends StatelessWidget {
       ref.read(appThemeStateProvider.notifier).pushTheme(index.toString());
       LocalStorage.save(Config.THEME_COLOR, index.toString());
     }, colorList: CommonUtils.getThemeListColor());
+  }
+
+  Widget _menuAction(
+    String text,
+    VoidCallback onTap, {
+    VoidCallback? onLongPress,
+    PulseCue cue = PulseCue.open,
+  }) => GSYPulse.control(
+    builder: (play) => ListTile(
+      title: Text(text, style: GSYConstant.normalText),
+      onLongPress: onLongPress,
+      onTap: () {
+        play(cue);
+        onTap();
+      },
+    ),
+  );
+
+  // 8.2.4：只在用户拨动开关时反馈。恢复偏好、重建抽屉不触发试听。
+  Widget _switchTile({
+    required bool value,
+    required String title,
+    required ValueChanged<bool> onChanged,
+    String? subtitle,
+    PulseCue cue = PulseCue.toggle,
+  }) {
+    return GSYPulse.control(
+      builder: (play) => SwitchListTile(
+        value: value,
+        title: Text(title, style: GSYConstant.normalText),
+        subtitle: subtitle == null
+            ? null
+            : Text(subtitle, style: GSYConstant.smallSubText),
+        onChanged: (next) {
+          if (next == value) return;
+          onChanged(next);
+          play(cue);
+        },
+      ),
+    );
   }
 
   @override
@@ -131,17 +170,18 @@ class HomeDrawer extends StatelessWidget {
                                     }
                                     final result =
                                         await CommonUtils.runWithLoading(
-                                      context,
-                                      () =>
-                                          IssueRepository.createIssueRequest(
-                                        "CarGuo",
-                                        "gsy_github_app_flutter",
-                                        {
-                                          "title": context.l10n.home_reply,
-                                          "body": content,
-                                        },
-                                      ),
-                                    );
+                                          context,
+                                          () =>
+                                              IssueRepository.createIssueRequest(
+                                                "CarGuo",
+                                                "gsy_github_app_flutter",
+                                                {
+                                                  "title":
+                                                      context.l10n.home_reply,
+                                                  "body": content,
+                                                },
+                                              ),
+                                        );
                                     if (result != null && result.result) {
                                       if (!context.mounted) return;
                                       Navigator.pop(context);
@@ -185,49 +225,30 @@ class HomeDrawer extends StatelessWidget {
                                 NavigatorUtils.gotoUserProfileInfo(context);
                               },
                             ),
-                            ListTile(
-                              title: Text(
-                                context.l10n.home_change_theme,
-                                style: GSYConstant.normalText,
-                              ),
-                              onTap: () {
-                                showThemeDialog(context, ref);
-                              },
+                            _menuAction(
+                              context.l10n.home_change_theme,
+                              () => showThemeDialog(context, ref),
                             ),
-                            ListTile(
-                              title: Text(
-                                context.l10n.home_change_language,
-                                style: GSYConstant.normalText,
-                              ),
-                              onTap: () {
-                                CommonUtils.showLanguageDialog(ref);
-                              },
+                            _menuAction(
+                              context.l10n.home_change_language,
+                              () => CommonUtils.showLanguageDialog(ref),
                             ),
-                            SwitchListTile(
+                            _switchTile(
                               value: vibrationEnable,
-                              title: Text(
-                                context.l10n.home_vibration,
-                                style: GSYConstant.normalText,
-                              ),
-                              onChanged: (value) {
-                                ref
-                                    .read(appVibrationStateProvider.notifier)
-                                    .changeVibration(value);
-                                GSYPulse.play(context, PulseCue.toggle);
-                              },
+                              title: context.l10n.home_vibration,
+                              onChanged: (value) => ref
+                                  .read(appVibrationStateProvider.notifier)
+                                  .changeVibration(value),
                             ),
                             Consumer(
                               builder: (context, ref, _) {
-                                final enabled = ref.watch(appPulseStateProvider);
-                                return SwitchListTile(
+                                final enabled = ref.watch(
+                                  appPulseStateProvider,
+                                );
+                                return _switchTile(
                                   value: enabled,
-                                  title: GSYPulse(
-                                    cue: enabled ? PulseCue.enable : null,
-                                    child: Text(
-                                      context.l10n.home_pulse,
-                                      style: GSYConstant.normalText,
-                                    ),
-                                  ),
+                                  title: context.l10n.home_pulse,
+                                  cue: PulseCue.enable,
                                   onChanged: (value) => ref
                                       .read(appPulseStateProvider.notifier)
                                       .change(value),
@@ -246,66 +267,54 @@ class HomeDrawer extends StatelessWidget {
                             Consumer(
                               builder: (context, ref, _) {
                                 final forceFull = ref.watch(
-                                    appForceFullScreenDetailStateProvider);
-                                return SwitchListTile(
+                                  appForceFullScreenDetailStateProvider,
+                                );
+                                return _switchTile(
                                   value: forceFull,
-                                  title: Text(
-                                    context.l10n
-                                        .home_force_full_screen_detail_title,
-                                    style: GSYConstant.normalText,
-                                  ),
-                                  subtitle: Text(
-                                    context.l10n
-                                        .home_force_full_screen_detail_subtitle,
-                                    style: GSYConstant.smallSubText,
-                                  ),
-                                  onChanged: (value) {
-                                    ref
-                                        .read(
-                                            appForceFullScreenDetailStateProvider
-                                                .notifier)
-                                        .change(value);
-                                    GSYPulse.play(context, PulseCue.toggle);
-                                  },
+                                  title: context
+                                      .l10n
+                                      .home_force_full_screen_detail_title,
+                                  subtitle: context
+                                      .l10n
+                                      .home_force_full_screen_detail_subtitle,
+                                  onChanged: (value) => ref
+                                      .read(
+                                        appForceFullScreenDetailStateProvider
+                                            .notifier,
+                                      )
+                                      .change(value),
                                 );
                               },
                             ),
-                            ListTile(
-                              title: Text(
-                                context.l10n.home_change_grey,
-                                style: GSYConstant.normalText,
+                            GSYPulse.control(
+                              builder: (play) => ListTile(
+                                title: Text(
+                                  context.l10n.home_change_grey,
+                                  style: GSYConstant.normalText,
+                                ),
+                                onTap: () {
+                                  ref
+                                      .read(appGrepStateProvider.notifier)
+                                      .changeGrey();
+                                  play(PulseCue.toggle);
+                                },
                               ),
-                              onTap: () {
-                                ref
-                                    .read(appGrepStateProvider.notifier)
-                                    .changeGrey();
-                                GSYPulse.play(context, PulseCue.toggle);
-                              },
                             ),
-                            ListTile(
-                              title: Text(
-                                context.l10n.home_check_update,
-                                style: GSYConstant.normalText,
-                              ),
-                              onTap: () {
-                                ReposRepository.getNewsVersion(context, true);
-                              },
+                            _menuAction(
+                              context.l10n.home_check_update,
+                              () =>
+                                  ReposRepository.getNewsVersion(context, true),
+                              cue: PulseCue.search,
                             ),
-                            ListTile(
-                              title: Text(
-                                context.l10n.home_about,
-                                style: GSYConstant.normalText,
-                              ),
-                              onLongPress: () {
-                                NavigatorUtils.goDebugDataPage(context);
+                            _menuAction(
+                              context.l10n.home_about,
+                              () async {
+                                final value = await PackageInfo.fromPlatform();
+                                if (!context.mounted) return;
+                                showAboutDialog(context, value.version);
                               },
-                              onTap: () {
-                                PackageInfo.fromPlatform().then((value) {
-                                  printLog(value);
-                                  if (!context.mounted) return;
-                                  showAboutDialog(context, value.version);
-                                });
-                              },
+                              onLongPress: () =>
+                                  NavigatorUtils.goDebugDataPage(context),
                             ),
                             ListTile(
                               title: GSYFlexButton(

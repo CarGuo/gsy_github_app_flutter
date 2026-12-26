@@ -43,13 +43,13 @@ void main() {
                 'user': {'id': 23},
               }),
               onEdit: () => actions.add('comment'),
-              onCopy: () => actions.add('copy'),
+              onCopy: (_) => actions.add('copy'),
             ),
             persistentFooterButtons: [
               IssueFooterActions(
                 issue: header(authorId: 17),
-                onReply: () => actions.add('reply'),
-                onEdit: () => actions.add('issue'),
+                onReply: (_) => actions.add('reply'),
+                onEdit: (_) => actions.add('issue'),
               ),
             ],
           ),

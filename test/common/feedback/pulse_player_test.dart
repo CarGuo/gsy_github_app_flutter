@@ -75,24 +75,72 @@ void main() {
     () => binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
   );
 
+  const audible = [PulseCue.refresh, PulseCue.star, PulseCue.send];
+  final silent = PulseCue.values.where((cue) => !cue.hasAudio);
+
+  test('only refresh, star and send ship non-silent mono audio', () async {
+    expect(
+      PulseCue.values.where((cue) => cue.hasAudio),
+      unorderedEquals(audible),
+    );
+    final assets = await AssetManifest.loadFromAssetBundle(rootBundle);
+    final paths = audible.map((cue) => 'static/audio/${cue.name}.wav');
+    expect(
+      assets.listAssets().where((path) => path.startsWith('static/audio/')),
+      unorderedEquals(paths),
+    );
+    for (final path in paths) {
+      final wav = await rootBundle.load(path);
+      expect(wav.getUint16(22, Endian.little), 1);
+      expect(wav.getUint32(24, Endian.little), 24000);
+      expect(wav.getUint16(34, Endian.little), 16);
+      expect(wav.getUint32(40, Endian.little), wav.lengthInBytes - 44);
+      expect(Uint8List.sublistView(wav, 44).any((b) => b != 0), isTrue);
+    }
+  });
+
   test(
-    'each exported scene has a bundled, non-silent mono WAV and a bounded pop',
-    () async {
+    'all scenes including silent controls have bounded motion that resets',
+    () {
+      expect(PulseCue.values, hasLength(25));
       for (final cue in PulseCue.values) {
-        final wav = await rootBundle.load('static/audio/${cue.name}.wav');
-        expect(wav.getUint16(22, Endian.little), 1);
-        expect(wav.getUint32(24, Endian.little), 24000);
-        expect(wav.getUint16(34, Endian.little), 16);
-        expect(wav.getUint32(40, Endian.little), wav.lengthInBytes - 44);
-        expect(Uint8List.sublistView(wav, 44).any((b) => b != 0), isTrue);
-        expect(cue.scale(0), 1);
-        expect(cue.scale(.06), greaterThan(1));
-        expect(cue.scale(1), 1);
+        expect(cue.sample(0), const PulseFrame(), reason: cue.name);
+        expect(cue.sample(1), const PulseFrame(), reason: cue.name);
+        for (var i = 1; i < 100; i++) {
+          final frame = cue.sample(i / 100);
+          expect(frame.dx.abs(), lessThan(6), reason: cue.name);
+          expect(frame.dy.abs(), lessThan(6), reason: cue.name);
+          expect(frame.radians.abs(), lessThan(.08), reason: cue.name);
+          expect(frame.scaleX, inInclusiveRange(.9, 1.1), reason: cue.name);
+          expect(frame.scaleY, inInclusiveRange(.9, 1.1), reason: cue.name);
+        }
+        final frame = cue.sample(.06);
+        switch (cue.motion) {
+          case .pop:
+            expect(frame.scaleX, greaterThan(1));
+            expect(frame.scaleY, frame.scaleX);
+          case .jump:
+            expect(frame.dy, lessThan(0));
+            expect(frame.scaleY, greaterThan(1));
+          case .drag:
+            expect(frame.dx, lessThan(0));
+          case .spring:
+            expect(frame.scaleX, greaterThan(1));
+            expect(frame.scaleY, lessThan(1));
+          case .crush:
+            expect(frame.dy, greaterThan(0));
+            expect(frame.scaleX, greaterThan(1));
+            expect(frame.scaleY, lessThan(1));
+          case .lean:
+            expect(frame.radians, greaterThan(0));
+          case .bounce:
+            expect(frame.dy, greaterThan(0));
+        }
       }
     },
   );
 
-  testWidgets('each cue selects its own asset and stops the preceding sound', (
+  testWidgets('only audible scenes allocate, reuse and replace sounds', (
     tester,
   ) async {
     final sounds = <_Player>[];
@@ -102,15 +150,68 @@ void main() {
         return sounds.last;
       },
     );
-    for (final cue in PulseCue.values) {
+    for (final cue in silent) {
+      await player.play(cue);
+    }
+    expect(sounds, isEmpty);
+    for (final cue in audible) {
       await player.play(cue);
       expect(sounds.last.asset, '${cue.name}.wav');
       expect(sounds.where((sound) => sound.playing).single, sounds.last);
     }
+    await player.play(audible.first);
+    expect(sounds, hasLength(audible.length));
+    expect(sounds.first.starts, 2);
+    expect(sounds.where((sound) => sound.playing).single, sounds.first);
     player.dispose();
     await tester.pump();
     expect(sounds.every((sound) => sound.disposed), isTrue);
   });
+
+  testWidgets(
+    'silent actions bypass loading and leave playback and idle expiry alone',
+    (tester) async {
+      final gate = Completer<void>();
+      final audio = _Player(preparing: gate);
+      var created = 0;
+      final player = PulsePlayer(
+        create: () {
+          created++;
+          return audio;
+        },
+      );
+      final pending = player.play(PulseCue.refresh);
+      await tester.pump();
+      expect(audio.asset, 'refresh.wav');
+      var completed = 0;
+      for (final cue in silent) {
+        unawaited(
+          player.play(cue).then((_) {
+            completed++;
+          }),
+        );
+      }
+      await tester.pump();
+      expect(completed, silent.length);
+      expect(audio.starts, 0);
+      gate.complete();
+      await pending;
+      expect(audio.playing, isTrue);
+
+      await tester.pump(const Duration(seconds: 59));
+      for (final cue in silent) {
+        await player.play(cue);
+      }
+      expect(created, 1);
+      expect(audio.starts, 1);
+      expect(audio.stops, 0);
+      expect(audio.playing, isTrue);
+      expect(audio.disposed, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      expect(audio.disposed, isTrue);
+      player.dispose();
+    },
+  );
 
   testWidgets('latest cue wins while preparing, repeat stops and reuses clip', (
     tester,
@@ -125,9 +226,9 @@ void main() {
         return players.current;
       },
     );
-    final pending = player.play(PulseCue.armed);
+    final pending = player.play(PulseCue.star);
     await tester.pump();
-    expect(first.asset, 'armed.wav');
+    expect(first.asset, 'star.wav');
     final next = player.play(PulseCue.refresh);
     gate.complete();
     await Future.wait([pending, next]);
@@ -162,17 +263,22 @@ void main() {
       final second = _Player();
       var created = 0;
       final player = PulsePlayer(create: () => ++created == 1 ? first : second);
-      final pending = player.play(PulseCue.enable);
+      final pending = player.play(PulseCue.send);
       await tester.pump();
-      expect(first.asset, 'enable.wav');
+      expect(first.asset, 'send.wav');
       player.stop();
-      final next = player.play(PulseCue.enable);
+      final next = player.play(PulseCue.send);
       loading.complete();
       await tester.pump();
       expect(first.starts, 0);
       expect(created, 1);
+      // 释放期间的新提示必须覆盖此前排队的音效。
+      final latest = player.play(PulseCue.star);
       releasing.complete();
-      await Future.wait([pending, next]);
+      await Future.wait([pending, next, latest]);
+      expect(created, 2);
+      expect(second.asset, 'star.wav');
+      expect(second.starts, 1);
       expect(first.disposed, isTrue);
       expect(second.playing, isTrue);
       player.dispose();
@@ -191,13 +297,13 @@ void main() {
     final second = _Player();
     var created = 0;
     final player = PulsePlayer(create: () => ++created == 1 ? first : second);
-    final attempt = player.play(PulseCue.tab);
+    final attempt = player.play(PulseCue.star);
     await tester.pump();
     gate.completeError(StateError('output unavailable'), StackTrace.empty);
     await attempt;
     expect(first.starts, 0);
     expect(first.disposed, isTrue);
-    await player.play(PulseCue.tab);
+    await player.play(PulseCue.star);
     expect(second.playing, isTrue);
     player.dispose();
     await tester.pump();
@@ -210,7 +316,7 @@ void main() {
     final stopping = Completer<void>();
     final audio = _Player(resuming: resuming, stopping: stopping);
     final player = PulsePlayer(create: () => audio);
-    final pending = player.play(PulseCue.tab);
+    final pending = player.play(PulseCue.star);
     await tester.pump();
     player.stop();
     resuming.completeError(StateError('resume failed'), StackTrace.empty);
@@ -228,7 +334,7 @@ void main() {
       final resuming = Completer<void>();
       final audio = _Player(resuming: resuming);
       final player = PulsePlayer(create: () => audio);
-      final pending = player.play(PulseCue.tab);
+      final pending = player.play(PulseCue.star);
       await tester.pump();
       expect(audio.starts, 1);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);

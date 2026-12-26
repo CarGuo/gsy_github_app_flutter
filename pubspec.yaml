@@ -1,7 +1,7 @@
 name: gsy_github_app_flutter
 description: Github Application
 publish_to: none
-version: 8.2.3+76
+version: 8.2.4+77
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -172,10 +172,15 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.io/custom-fonts/#from-packages
 
+  shaders:
+    - static/shaders/gsy_orbit.frag
+
   assets:
     - static/images/
     - static/file/
-    - static/audio/
+    - static/audio/refresh.wav
+    - static/audio/star.wav
+    - static/audio/send.wav
 
   fonts:
     - family: wxcIconFont

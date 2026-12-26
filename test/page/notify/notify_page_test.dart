@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:easy_refresh/easy_refresh.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gsy_github_app_flutter/common/config/config.dart';
 import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
 import 'package:gsy_github_app_flutter/common/repositories/data_result.dart';
 import 'package:gsy_github_app_flutter/model/notification.dart' as model;
 import 'package:gsy_github_app_flutter/page/notify/notify_page.dart';
+import 'package:gsy_github_app_flutter/provider/app_state_provider.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:material_ui/material_ui.dart';
 
 DataResult _page(String name, [int count = Config.PAGE_SIZE]) {
@@ -57,7 +60,76 @@ class _Requests(final List<FutureOr<DataResult>> responses) {
   }
 }
 
+class _Recorder extends AppPulseState {
+  final cues = <PulseCue>[];
+
+  @override
+  bool build() => true;
+
+  @override
+  void play(PulseCue cue) => cues.add(cue);
+}
+
 void main() {
+  testWidgets('筛选真实变更只反馈一次，重选和分类切换时自动清理不会重播', (tester) async {
+    final recorder = _Recorder();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appPulseStateProvider.overrideWith(() => recorder)],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NotifyPage(
+            loadNotifications: (_, _, _) async => _page('demo', 1),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('All reasons'));
+    await _settle(tester);
+    expect(recorder.cues, isEmpty);
+
+    final chip = find.widgetWithText(ChoiceChip, 'You watch this repo (1)');
+    await tester.tap(chip);
+    await tester.pump();
+    await tester.pump(PulseCue.filter.duration ~/ 10);
+    expect(tester.getRect(chip).width, greaterThan(tester.getSize(chip).width));
+    await _settle(tester);
+    await tester.tap(chip);
+    await _settle(tester);
+    expect(recorder.cues, [PulseCue.filter, PulseCue.clear]);
+
+    final funnel = find.byIcon(Icons.filter_list);
+    Future<void> pickRepo() async {
+      await tester.tap(funnel);
+      await _settle(tester);
+      await tester.tap(find.widgetWithText(ListTile, 'owner/demo'));
+      await tester.pump();
+      await tester.pump(PulseCue.filter.duration ~/ 10);
+    }
+
+    await pickRepo();
+    expect(
+      tester.getRect(funnel).width,
+      greaterThan(tester.getSize(funnel).width),
+    );
+    await _settle(tester);
+    await pickRepo();
+    await _settle(tester);
+    expect(recorder.cues, [PulseCue.filter, PulseCue.clear, PulseCue.filter]);
+    await tester.tap(find.byIcon(Icons.close));
+    await _settle(tester);
+    expect(recorder.cues.last, PulseCue.clear);
+    await tester.tap(chip);
+    await _settle(tester);
+    recorder.cues.clear();
+    await tester.tap(find.text('Part'));
+    await _settle(tester);
+    expect(recorder.cues, [PulseCue.filter]);
+  });
+
   testWidgets('同页刷新能完成，空首页清空列表并锁定页脚，刷新后可以再翻页', (tester) async {
     final requests = _Requests([
       _page('old', 1),

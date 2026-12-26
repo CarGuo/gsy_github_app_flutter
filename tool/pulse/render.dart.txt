@@ -5,6 +5,10 @@ import 'dart:typed_data';
 
 import 'package:pulse_kit/engine.dart';
 
+// 8.2.4 · Only export motions and curves sampled by PulseCue.
+const motions = ['pop', 'jump', 'drag', 'spring', 'crush', 'lean', 'bounce'];
+const curves = ['out', 'smooth', 'linear'];
+
 Uint8List wav(Uint8List pcm) {
   final bytes = Uint8List(44 + pcm.length);
   final data = ByteData.sublistView(bytes);
@@ -33,25 +37,33 @@ void main(List<String> args) {
   final bank = read('$kit/assets/bank.json');
   final project = read('tool/pulse/gsy.pulse.json');
   final nodes = project['pages'].single['nodes'] as List;
+  final ids = <String>{};
   final clips = <String, Uint8List>{};
   final cues = <String>[];
   for (final J node in nodes) {
     final id = node['id'] as String;
-    if (!RegExp(r'^[a-z]+$').hasMatch(id) || clips.containsKey(id)) {
+    if (!RegExp(r'^[a-z]+$').hasMatch(id) || !ids.add(id)) {
       throw FormatException('Invalid or duplicate scene id: $id');
     }
     final patch = Patch(node['patch'], catalog, bank);
-    final pcm = patch.mix('hit');
-    if (!pcm.any((b) => b != 0)) throw StateError('Silent clip: $id');
-    final motion = patch.of('hit', 'm').single;
-    if (motion['key'] != 'pop' ||
-        motion['at'] != 0 ||
-        motion['curve'] != 'out') {
-      throw FormatException('Expected one immediate pop with curve out: $id');
+    // 8.2.4 · Muted sound layers leave the motion intact. An active layer
+    // producing empty or zero PCM still indicates a broken mix.
+    final hasAudio = patch.of('hit', 's').isNotEmpty;
+    if (hasAudio) {
+      final pcm = patch.mix('hit');
+      if (!pcm.any((b) => b != 0)) throw StateError('Silent clip: $id');
+      clips[id] = wav(pcm);
     }
-    clips[id] = wav(pcm);
+    final motion = patch.of('hit', 'm').single;
+    if (motion['at'] != 0 ||
+        !motions.contains(motion['key']) ||
+        !curves.contains(motion['curve'])) {
+      throw FormatException('Unsupported motion or curve in $id: $motion');
+    }
     cues.add(
-      "  $id(Duration(milliseconds: ${motion['ms']}), ${motion['amount']})",
+      "  $id(Duration(milliseconds: ${motion['ms']}), "
+      ".${motion['key']}, ${motion['amount']}, .${motion['curve']}"
+      "${hasAudio ? ', hasAudio: true' : ''})",
     );
   }
   Directory('static/audio').createSync(recursive: true);
@@ -63,20 +75,75 @@ void main(List<String> args) {
 // Edit the Pulse Kit project and run the exporter to change sound or motion.
 import 'dart:math' as math;
 
+enum PulseMotion { ${motions.join(', ')} }
+
+enum _Curve { ${curves.join(', ')} }
+
+class PulseFrame {
+  const new({
+    this.dx = 0,
+    this.dy = 0,
+    this.scaleX = 1,
+    this.scaleY = 1,
+    this.radians = 0,
+  });
+
+  final double dx;
+  final double dy;
+  final double scaleX;
+  final double scaleY;
+  final double radians;
+}
+
 enum PulseCue {
 ${cues.join(',\n')};
 
-  new(this.duration, this._amount);
+  new(
+    this.duration,
+    this.motion,
+    this._amount,
+    this._curve, {
+    this.hasAudio = false,
+  });
 
   final Duration duration;
+  final PulseMotion motion;
+  final bool hasAudio;
   final int _amount;
+  final _Curve _curve;
 
-  // Pulse Kit 2.2.1 lib/art.dart, pop with the out curve.
-  double scale(double progress) {
-    if (progress <= 0 || progress >= 1) return 1;
-    final t = 1 - (1 - progress) * (1 - progress);
-    final elastic = math.sin(t * 12) * (1 - t) * (1 - t) * (_amount / 100);
-    return 1 + elastic * .29;
+  // Pulse Kit 2.2.1 lib/art.dart. Keep both endpoints at rest.
+  PulseFrame sample(double progress) {
+    if (progress <= 0 || progress >= 1) return const PulseFrame();
+    final t = switch (_curve) {
+      .out => 1 - (1 - progress) * (1 - progress),
+      .smooth => progress * progress * (3 - 2 * progress),
+      .linear => progress,
+    };
+    final f = _amount / 100;
+    final elastic = math.sin(t * 12) * (1 - t) * (1 - t) * f;
+    switch (motion) {
+      case .pop:
+        final scale = 1 + elastic * .29;
+        return PulseFrame(scaleX: scale, scaleY: scale);
+      case .jump:
+        final lift = math.sin(math.pi * t) * f;
+        return PulseFrame(dy: -lift * 66, scaleY: 1 + lift * .08);
+      case .drag:
+        return PulseFrame(dx: -elastic * 126);
+      case .spring:
+        return PulseFrame(scaleX: 1 + elastic * .28, scaleY: 1 - elastic * .28);
+      case .crush:
+        return PulseFrame(
+          dy: elastic * 18,
+          scaleX: 1 + elastic * .09,
+          scaleY: 1 - elastic * .33,
+        );
+      case .lean:
+        return PulseFrame(radians: elastic * .42);
+      case .bounce:
+        return PulseFrame(dy: math.sin(17 * t) * (1 - t) * f * 29);
+    }
   }
 }
 ''');

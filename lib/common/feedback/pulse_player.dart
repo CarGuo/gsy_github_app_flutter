@@ -40,7 +40,9 @@ class PulsePlayer {
   bool _disposed = false;
 
   Future<void> play(PulseCue cue) {
-    if (_disposed ||
+    // 8.2.4：动效不能抢占正在加载或播放的提示音，也不能延长缓存寿命。
+    if (!cue.hasAudio ||
+        _disposed ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return Future.value();
     }

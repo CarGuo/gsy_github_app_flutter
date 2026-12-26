@@ -240,7 +240,8 @@ class DiscussionListPageState extends State<DiscussionListPage>
   /// 入口。逻辑与原本内部 FAB 的 `onPressed` 完全一致——只是把访问方式从
   /// "自持 FAB" 改成 "父页 FAB 分派"，以解决两个 FAB 视觉重叠。
   // 8.2.0：异步操作统一使用此 State 的 context，挂载检查和实际访问保持一致。
-  Future<void> startCreateDiscussion() => _startCreateDiscussion();
+  Future<void> startCreateDiscussion(ValueChanged<PulseCue> feedback) =>
+      _startCreateDiscussion(feedback);
 
   /// 触发"新建 discussion"完整流程：
   ///
@@ -258,7 +259,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
   /// 权限说明：见 [AGENTS.md](file:///d:/workspace/project/gsy_github_app_flutter/AGENTS.md#L193-L215)
   /// §允许 / 禁止的写操作清单——本入口对应"用户对**有权限**仓库发 discussion"
   /// 这一产品能力；AI/开发者做冒烟时禁止指向 `CarGuo/*` 主仓。
-  Future<void> _startCreateDiscussion() async {
+  Future<void> _startCreateDiscussion(ValueChanged<PulseCue> feedback) async {
     final provider = context.read<ReposDetailProvider>();
     // 仓库若未启用 discussion（理论上被 tab 层拦住，但同 build 里的兜底一致再判一次）
     if (provider.repository?.hasDiscussionsEnabled == false) {
@@ -308,6 +309,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
       (v) => title = v,
       (v) => body = v,
       () => _submitCreateDiscussion(
+        feedback: feedback,
         repositoryId: repositoryId,
         categoryId: categoryId,
         title: title,
@@ -379,12 +381,9 @@ class DiscussionListPageState extends State<DiscussionListPage>
   /// 引入新的 dialog 变种。
   Future<Map<String, dynamic>?> _showCategoryPicker(
       BuildContext context, List<Map<String, dynamic>> categories) {
-    // 与 issue 列表页过滤底表同一约定（repository_detail_issue_list_page.dart）：
-    // expanded 双栏下底表应贴到右列 detail navigator，不能盖满整屏 root。
-    final expanded = GSYAdaptiveNavigation.instance.canShowTwoPane(context);
     return showModalBottomSheet<Map<String, dynamic>>(
       context: context,
-      useRootNavigator: !expanded,
+      useRootNavigator: GSYAdaptiveNavigation.instance.useRootForModal(context),
       backgroundColor: GSYColors.mainBackgroundColor,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
@@ -453,6 +452,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
   ///   服务器重拉，保持排序一致
   /// - 失败：只 pop loading（保留 dialog 让用户改文案 retry），toast 报错
   Future<void> _submitCreateDiscussion({
+    required ValueChanged<PulseCue> feedback,
     required String repositoryId,
     required String categoryId,
     required String title,
@@ -500,7 +500,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
       localNav.pop(); // 关 edit dialog（本页最近 navigator）
       showToast(context.l10n.discussion_create_success);
       if (res.data?['createDiscussion'] case {'discussion': {'id': String()}}) {
-        GSYPulse.play(context, PulseCue.success);
+        feedback(PulseCue.send);
       }
       // 让列表从服务器重拉第一页。**不**在这里提前把 _endCursor/_hasNextPage
       // 置空：_fetchPage 成功分支会用新首页的 pageInfo 覆盖游标；若刷新失败，

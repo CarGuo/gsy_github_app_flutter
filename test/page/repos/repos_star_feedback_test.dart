@@ -127,7 +127,19 @@ void main() {
     expect(recorder.cues, isEmpty);
   }
 
-  testWidgets('仅加星成功触发一次反馈，首次加载、请求中、失败和取消加星均静音', (tester) async {
+  Matrix4 buttonMotion(WidgetTester tester, String label) {
+    final pulse = find.ancestor(
+      of: find.text(label),
+      matching: find.byType(GSYPulse),
+    );
+    final transform = find.descendant(
+      of: pulse,
+      matching: find.byType(Transform),
+    );
+    return tester.widget<Transform>(transform.first).transform;
+  }
+
+  testWidgets('加星成功上抬，取消成功回弹，首次加载、请求中、失败和关闭反馈时静音', (tester) async {
     await mountFooter(tester);
 
     await tester.tap(find.text('Star'));
@@ -146,21 +158,32 @@ void main() {
     await tester.pump();
     await tester.pump(PulseCue.star.duration ~/ 10);
     final unstar = find.text('UnStar');
-    expect(
-      tester.getRect(unstar).width,
-      greaterThan(tester.getSize(unstar).width),
-    );
+    expect(buttonMotion(tester, 'UnStar').entry(1, 3), lessThan(0));
+    final starFeedback = tester.widget<Transform>(find.descendant(
+      of: find.ancestor(of: unstar, matching: find.byType(GSYPulse)),
+      matching: find.byType(Transform),
+    ).first);
+    expect(starFeedback.child, isA<CustomPaint>());
+    expect(find.byWidget(starFeedback.child!), paints..path()..path()..path());
+    expect(buttonMotion(tester, 'Watch').isIdentity(), isTrue);
     await tester.pumpAndSettle();
+    expect(buttonMotion(tester, 'UnStar').isIdentity(), isTrue);
     expect(tester.getRect(unstar).width, tester.getSize(unstar).width);
     expect(recorder.cues, [PulseCue.star]);
 
     await tester.tap(unstar);
     await tester.pump();
     expect(network.requests, [false, false, true]);
+    expect(recorder.cues, [PulseCue.star]);
     network.pending.complete(DataResult(null, true));
+    await tester.pump();
+    await tester.pump(PulseCue.unstar.duration ~/ 10);
+    expect(buttonMotion(tester, 'Star').entry(1, 3), greaterThan(0));
     await tester.pumpAndSettle();
     expect(find.text('Star'), findsOneWidget);
-    expect(recorder.cues, [PulseCue.star]);
+    expect(buttonMotion(tester, 'Star').isIdentity(), isTrue);
+    expect(recorder.cues, [PulseCue.star, PulseCue.unstar]);
+    expect(recorder.cues.where((cue) => cue.hasAudio), [PulseCue.star]);
 
     recorder.change(false, save: false);
     await tester.pump();
@@ -170,9 +193,10 @@ void main() {
     network.pending.complete(DataResult(null, true));
     await tester.pump();
     await tester.pump(PulseCue.star.duration ~/ 10);
+    expect(buttonMotion(tester, 'UnStar').isIdentity(), isTrue);
     expect(tester.getRect(unstar).width, tester.getSize(unstar).width);
     await tester.pumpAndSettle();
-    expect(recorder.cues, [PulseCue.star]);
+    expect(recorder.cues, [PulseCue.star, PulseCue.unstar]);
   });
 
   testWidgets('关注与取消关注各反馈一次，失败和关闭开关后不触发', (tester) async {
@@ -189,22 +213,28 @@ void main() {
     await tester.pump();
     network.pending.complete(DataResult(null, true));
     await tester.pump();
-    await tester.pump(PulseCue.toggle.duration ~/ 10);
+    await tester.pump(PulseCue.watch.duration ~/ 10);
     final unwatch = find.text('UnWatch');
-    expect(
-      tester.getRect(unwatch).width,
-      greaterThan(tester.getSize(unwatch).width),
-    );
+    final rotation = buttonMotion(tester, 'UnWatch');
+    expect(rotation.entry(1, 0), greaterThan(0));
+    expect(rotation.entry(0, 1), -rotation.entry(1, 0));
+    expect(buttonMotion(tester, 'Star').isIdentity(), isTrue);
     await tester.pumpAndSettle();
+    expect(buttonMotion(tester, 'UnWatch').isIdentity(), isTrue);
     expect(tester.getRect(unwatch).width, tester.getSize(unwatch).width);
-    expect(recorder.cues, [PulseCue.toggle]);
+    expect(recorder.cues, [PulseCue.watch]);
 
     await tester.tap(unwatch);
     await tester.pump();
     expect(network.watchRequests, [false, false, true]);
+    expect(recorder.cues, [PulseCue.watch]);
     network.pending.complete(DataResult(null, true));
+    await tester.pump();
+    await tester.pump(PulseCue.watch.duration ~/ 10);
+    expect(buttonMotion(tester, 'Watch').entry(1, 0), greaterThan(0));
     await tester.pumpAndSettle();
-    expect(recorder.cues, [PulseCue.toggle, PulseCue.toggle]);
+    expect(buttonMotion(tester, 'Watch').isIdentity(), isTrue);
+    expect(recorder.cues, [PulseCue.watch, PulseCue.watch]);
     expect(network.requests, isEmpty);
 
     recorder.change(false, save: false);
@@ -212,8 +242,11 @@ void main() {
     await tester.tap(find.text('Watch'));
     await tester.pump();
     network.pending.complete(DataResult(null, true));
+    await tester.pump();
+    await tester.pump(PulseCue.watch.duration ~/ 10);
+    expect(buttonMotion(tester, 'UnWatch').isIdentity(), isTrue);
     await tester.pumpAndSettle();
     expect(unwatch, findsOneWidget);
-    expect(recorder.cues, [PulseCue.toggle, PulseCue.toggle]);
+    expect(recorder.cues, [PulseCue.watch, PulseCue.watch]);
   });
 }

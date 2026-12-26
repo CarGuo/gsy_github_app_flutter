@@ -129,7 +129,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get home_pulse_prompt_body =>
-      '切换标签、下拉刷新或点赞时，会有轻快的提示音和短动画。你可以随时在首页侧边栏调整。';
+      '日常操作只有轻微动效。松手刷新、加星成功或发送成功时，才会听到轻柔的提示音。你可以随时在首页侧边栏调整。';
 
   @override
   String get home_pulse_keep_off => '保持关闭';
@@ -267,7 +267,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get home_my => '我的';
 
   @override
-  String get trend_user_title => '中国用户趋势';
+  String get trend_user_title => '用户趋势';
+
+  @override
+  String get trend_user_select_country => '选择国家';
+
+  @override
+  String trend_user_auto(String country) {
+    return '跟随界面语言（$country）';
+  }
+
+  @override
+  String trend_user_country(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'CN': '中国',
+      'US': '美国',
+      'JP': '日本',
+      'KR': '韩国',
+      'GB': '英国',
+      'IN': '印度',
+      'DE': '德国',
+      'FR': '法国',
+      'CA': '加拿大',
+      'AU': '澳大利亚',
+      'BR': '巴西',
+      'SG': '新加坡',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get trend_user_retry => '加载失败，点击重试';
 
   @override
   String get trend_day => '今日';
@@ -1531,5 +1562,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get home_force_full_screen_detail_title => '强制全屏详情';
 
   @override
-  String get home_force_full_screen_detail_subtitle => '大屏下始终以全屏方式打开详情，关闭双栏';
+  String get home_force_full_screen_detail_subtitle =>
+      '开启后详情始终全屏显示。关闭后，空间足够的折叠内屏和大屏会并排显示列表与详情。';
 }

@@ -1,6 +1,7 @@
 """Light the original migrated GSY Earth. Use Python 3.10+ and Rive CLI 1.0.2."""
 
 from pathlib import Path
+import copy
 import hashlib
 import itertools
 import json
@@ -23,9 +24,9 @@ def add(parent, tag, **attrs):
     return ET.SubElement(parent, tag, {k: value(v) for k, v in attrs.items()})
 
 
-def gradient(shape, x, y, radius, stops):
+def gradient(shape, x, y, radius, stops, *, stroke=None):
     paint = add(
-        add(shape, "Fill"),
+        add(shape, "Fill") if stroke is None else add(shape, "Stroke", thickness=stroke),
         "RadialGradient",
         startX=x,
         startY=y,
@@ -47,23 +48,167 @@ def glow(parent, x, y, radius, rgb, alpha, **attrs):
     gradient(shape, 0, 0, radius, [(0, alpha + rgb), (1, "00" + rgb)])
 
 
-def twinkle(sky, node, phase, frequency, minimum):
+def keyframes(animation, node, **properties):
+    keys = {"x": 13, "y": 14, "rotation": 15, "scaleX": 16, "scaleY": 17, "opacity": 18}
     if not node.get("id"):
         node.set("id", f"0:{next(ids)}")
-    track = add(
-        add(sky, "KeyedObject", objectId=node.get("id")),
-        "KeyedProperty",
-        propertyKey=18,
-    )
+    target = add(animation, "KeyedObject", objectId=node.get("id"))
+    for prop, frames in properties.items():
+        track = add(target, "KeyedProperty", propertyKey=keys[prop])
+        for frame, value in frames:
+            add(
+                track,
+                "KeyFrameDouble",
+                frame=frame,
+                value=value,
+                interpolationType="linear",
+            )
+
+
+def twinkle(sky, node, phase, frequency, minimum):
+    frames = []
     for frame in range(0, 361, 6):
         t = 0.5 + 0.5 * math.cos(math.tau * (frequency * frame / 360 + phase))
-        add(
-            track,
-            "KeyFrameDouble",
-            frame=frame,
-            value=minimum + (1 - minimum) * t * t,
-            interpolationType="linear",
-        )
+        frames.append((frame, minimum + (1 - minimum) * t * t))
+    keyframes(sky, node, opacity=frames)
+
+
+def horizon(board, front, back, water, cx, cy, r):
+    # 8.2.4: Flutter scrubs these timelines independently of the looping sky.
+    # Rotate the light, not the map or the circular mask that clips it.
+    energy = add(board, "LinearAnimation", name="Atmosphere", fps=60, duration=60)
+    release = add(board, "LinearAnimation", name="Sunrise", fps=60, duration=48)
+    start = -0.78
+    direction = [(0, start), (60, 0.68)]
+    globe = add(front, "Node", name="Earth light", x=cx, y=cy, rotation=start)
+    air = add(back, "Node", name="Sky light", x=cx, y=cy, rotation=start)
+    keyframes(energy, globe, rotation=direction)
+    keyframes(energy, air, rotation=direction)
+
+    # Offset the scatter toward the sun. The globe masks its blue core, so
+    # widening the atmosphere never washes out the green land underneath.
+    radius = 340
+    haze = disk(air, "Atmospheric haze", radius, y=-11, opacity=0.35)
+    gradient(
+        haze,
+        0,
+        0,
+        radius,
+        [
+            (0, "FF79ECFE"),
+            ((r - 11) / radius, "C561E4FF"),
+            ((r - 4) / radius, "7834C0F3"),
+            ((r + 9) / radius, "432B8BE4"),
+            ((r + 34) / radius, "1B216DD4"),
+            (1, "001C55A8"),
+        ],
+    )
+    spread = [(0, 1), (60, 1.024)]
+    keyframes(energy, haze, opacity=[(0, 0.35), (60, 1)], scaleX=spread, scaleY=spread)
+
+    # The release glint moves relative to the current light direction. A
+    # gradient stroke keeps its bright core on the arc, even during rebound.
+    pulse = add(globe, "Node", name="Horizon sweep", opacity=0)
+    gradient(
+        disk(pulse, "Sunlit arc", r),
+        0,
+        -r,
+        126,
+        [(0, "FFFFF7CA"), (0.36, "DFFFFFE7"), (1, "006FEAFF")],
+        stroke=3.5,
+    )
+    glow(pulse, 0, -r, 102, "83EFFF", "89", scaleY=0.39)
+    glow(pulse, 0, -r, 35, "FFF0BC", "E0", scaleY=0.46)
+    keyframes(
+        release,
+        pulse,
+        opacity=[
+            (0, 0), (3, 0.19), (7, 0.84), (10, 1), (16, 0.88),
+            (24, 0.56), (34, 0.21), (41, 0.05), (48, 0),
+        ],
+        rotation=[
+            (frame, 0.74 - 1.55 * (1 - frame / 48) ** 3)
+            for frame in range(0, 49, 3)
+        ],
+    )
+
+    dawn = add(globe, "Node", name="Dawn", opacity=0.47, scaleX=0.75)
+    glow(dawn, 0, -r, 26, "FFF7CD", "BA", scaleY=0.48)
+    glow(dawn, 0, -r, 104, "78ECFF", "7E", scaleY=0.48)
+    keyframes(
+        energy, dawn, scaleX=[(0, 0.75), (60, 1.28)], opacity=[(0, 0.47), (60, 1)]
+    )
+    rim = disk(globe, "Limb", r + 5, opacity=0.53)
+    gradient(
+        rim,
+        0,
+        0,
+        r + 5,
+        [
+            (0.37, "000A2F41"),
+            (0.70, "22092036"),
+            (0.89, "3B051531"),
+            (0.95, "261476A0"),
+            (0.968, "605BC9FA"),
+            (0.979, "BCC3FBFF"),
+            (0.986, "6255DDFD"),
+            (1, "003CABF2"),
+        ],
+    )
+    keyframes(energy, rim, opacity=[(0, 0.53), (60, 0.92)])
+    gradient(
+        disk(globe, "Day and night", r),
+        0,
+        -188,
+        430,
+        [
+            (0, "5DFFFADE"),
+            (0.14, "24FFFFDC"),
+            (0.32, "00DAFFDF"),
+            (0.46, "18062D37"),
+            (0.60, "76042331"),
+            (0.73, "CD041421"),
+            (0.86, "F608101E"),
+            (1, "FF020710"),
+        ],
+    )
+
+    # 8.2.4: World includes the hidden flat map. Keep Map clipped to Water,
+    # but never let those coastlines punch holes back through the ocean.
+    water.remove(water.find("ClippingShape"))
+    water.remove(water.find("Fill"))
+    gradient(
+        water,
+        0,
+        -125,
+        354,
+        [(0, "FF417F90"), (0.42, "FF25506A"), (0.74, "FF1A2C40"), (1, "FF111C2A")],
+    )
+
+
+def export_coastline(root):
+    # Render the original vector continents without the flat scrolling mask.
+    # Longitude wraps in the Pacific. The two poles have an ocean margin.
+    out = PROJECT / "build" / "coastline"
+    out.mkdir(parents=True, exist_ok=True)
+    scene = ET.Element("Rive", version="1", kind="fragment")
+    board = add(scene, "Artboard", name="Artboard", width=1024, height=512)
+    land = copy.deepcopy(root.find(".//*[@name='Map']"))
+    land.remove(land.find("ClippingShape"))
+    land.attrib.update(x="0", y="-275.2", scaleX="1.68", scaleY="1.28")
+    for shape in land.iter("Shape"):
+        for rule in shape.findall("DrawRules"):
+            shape.remove(rule)
+    for fill in land.iter("SolidColor"):
+        fill.set("colorValue", "FFFFFFFF")
+    board.append(land)
+    sea = add(board, "Shape", name="Sea")
+    add(sea, "Rectangle", x=512, y=256, width=1024, height=512)
+    add(add(sea, "Fill"), "SolidColor", colorValue="FF000000")
+    (out / "rive.yaml").write_text("name: coastline\nmain: Artboard\n")
+    ET.ElementTree(scene).write(out / "scene.rml", encoding="utf-8")
+    texture = PROJECT / "static/images/orbit_coast.png"
+    subprocess.run(["rive", out, "--viewport=1024x512", f"--screenshot={texture}"], check=True)
 
 
 def light(root):
@@ -98,72 +243,27 @@ def light(root):
     add(add(layer, "EntryState"), "StateTransition", stateToId="0:4901")
     add(layer, "AnimationState", id="0:4901", animationId=sky.get("id"), x=220, y=0)
 
-    # Camera-space light stays put as the map and craters pass underneath.
-    front = ET.Element("Node", name="Moonlight")
-    board.insert(1, front)
-    back = ET.Element("Node", name="Atmosphere")
-    board.insert(list(board).index(source("big")), back)
-    water = source("Water")
-    water.remove(water.find("Fill"))
-    gradient(
-        water,
-        80,
-        -155,
-        354,
-        [(0, "FF518894"), (0.42, "FF315465"), (0.74, "FF202E3C"), (1, "FF161E2A")],
-    )
-
+    # Keep both bodies, their masks and the light in one reference frame.
+    # The two star fields stay on the artboard, outside the zoom.
     cx, cy, r = 512, 384, 238.5
-    globe = add(front, "Node", name="Earth light", x=cx, y=cy)
-    gradient(
-        disk(globe, "Limb", r + 2),
-        0,
-        0,
-        r + 2,
-        [
-            (0, "004192A4"),
-            (0.78, "004192A4"),
-            (0.94, "205BBBC7"),
-            (0.984, "638FD9DE"),
-            (0.993, "C0C6F8FE"),
-            (1, "0079E8FE"),
-        ],
-    )
-    gradient(
-        disk(globe, "Day and night", r),
-        114,
-        -191,
-        466,
-        [
-            (0, "A7FFFED7"),
-            (0.14, "44FFFFDC"),
-            (0.32, "05DAFFDF"),
-            (0.47, "00062D37"),
-            (0.60, "49042331"),
-            (0.73, "C0041421"),
-            (0.86, "F608101E"),
-            (1, "FF020710"),
-        ],
-    )
-    gradient(
-        disk(back, "Atmospheric haze", 310, x=cx, y=cy),
-        0,
-        0,
-        310,
-        [
-            (0, "FF79ECFE"),
-            (0.76, "DF66D7F7"),
-            (0.78, "753DCDD9"),
-            (0.83, "2C3698BE"),
-            (1, "003288C0"),
-        ],
-    )
-    # Sunrise on the upper-right horizon. Keep the bright core narrow.
-    flare = add(front, "Node", name="Sunrise", x=620, y=171.5, rotation=0.47)
-    glow(flare, 0, 0, 103, "C0FCFF", "68")
-    glow(flare, 0, 0, 113, "F8FFEA", "CB", scaleY=0.055)
-    glow(flare, 0, 0, 33, "FFFFEF", "E0")
-    twinkle(sky, flare, 0, 2, 0.55)
+    depth = add(board, "LinearAnimation", name="Orbit depth", fps=60, duration=60)
+    pivot = ET.Element("Node", name="Orbit", x=str(cx), y=str(cy))
+    board.insert(1, pivot)
+    # Orbit depth and the Flutter shader use the same projected radius and
+    # center. Move the bodies through a stationary field of remote stars.
+    zoom = [(0, 0.42), (60, 1.14)]
+    keyframes(depth, pivot, scaleX=zoom, scaleY=zoom, y=[(0, 164), (60, 394)])
+    # The original Rive map remains visible in standalone CLI previews.
+    # The in-app projection replaces its flat translation.
+    keyframes(depth, source("Map"), opacity=[(0, 0), (60, 0)])
+    orbit = add(pivot, "Node", name="Bodies", x=-cx, y=-cy)
+    front = add(orbit, "Node", name="Moonlight")
+    for name in ["moon", "World"]:
+        body = source(name)
+        board.remove(body)
+        orbit.append(body)
+    back = add(orbit, "Node", name="Outer light")
+    horizon(board, front, back, source("Water"), cx, cy, r)
 
     mx, my = 864.5, 114.58
     moon = add(front, "Node", name="Pearl", x=mx, y=my)
@@ -199,7 +299,8 @@ def light(root):
         group.extend(original[i::10])
         twinkle(sky, group, i * 0.382, 3 + i % 4, 0.23)
 
-    night = add(back, "Node", name="Distant stars")
+    night = ET.Element("Node", name="Distant stars")
+    board.insert(list(board).index(source("big")), night)
     for i, (x, y, size) in enumerate(
         [
             (112, 218, 1),
@@ -228,6 +329,15 @@ def light(root):
             glow(star, 0, 0, 15, "E6FDFF", "F0", scaleY=0.10, rotation=angle)
         glow(star, 0, 0, 18, "A0F3FF", "6A")
         twinkle(sky, star, i * 0.382, 3 + i % 3, 0.16)
+        # Parallax comes from the projected distance of each star, with
+        # the fastest near stars leaving the field as the planet approaches.
+        distances = [(f, 0.68 / (1 - f / 60 * (0.43 + i % 3 * 0.145)))
+                     for f in range(0, 61, 5)]
+        sizes = [(f, size * s) for f, s in distances]
+        keyframes(depth, star,
+                  x=[(f, cx + (x - cx) * s) for f, s in distances],
+                  y=[(f, 276 + (y - 276) * s) for f, s in distances],
+                  scaleX=sizes, scaleY=sizes)
 
     night = add(board, "Shape", name="Night")
     add(night, "Rectangle", x=512, y=384, width=3072, height=768)
@@ -241,6 +351,7 @@ if __name__ == "__main__":
     if hashlib.sha256(path.read_bytes()).hexdigest() != ORIGINAL:
         raise ValueError("Expected original OldFlareToRive loading_world/scene.rml")
     document = ET.parse(path)
+    export_coastline(document.getroot())
     light(document.getroot())
     out = PROJECT / "build" / "orbit"
     out.mkdir(parents=True, exist_ok=True)

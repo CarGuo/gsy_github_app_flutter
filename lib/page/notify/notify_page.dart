@@ -42,6 +42,10 @@ class _NotifyPageState extends State<NotifyPage>
   final EasyRefreshController controller =
       EasyRefreshController(controlFinishLoad: true);
 
+  // 8.2.4：已读和归档会移除通知行，成功反馈挂在持续可见的收件箱操作图标上。
+  final _inboxPulse = GlobalKey<GSYPulseState>();
+  final _repoPulse = GlobalKey<GSYPulseState>();
+
   Completer<IndicatorResult>? _activeRequest;
 
   bool _hasMore = true;
@@ -145,7 +149,17 @@ class _NotifyPageState extends State<NotifyPage>
   }
 
   ///绘制 Item
-  _renderItem(Model.Notification notification) {
+  Widget _renderItem(Model.Notification notification) {
+    return GSYPulse.control(
+      key: ValueKey((notification.id, notifyIndexSignal.value)),
+      builder: (play) => _buildSlidable(notification, play),
+    );
+  }
+
+  Widget _buildSlidable(
+    Model.Notification notification,
+    ValueChanged<PulseCue> play,
+  ) {
     final isUnread = notifyIndexSignal.value == 0;
 
     // 所有 tab 都需要侧滑面板：
@@ -165,13 +179,13 @@ class _NotifyPageState extends State<NotifyPage>
       label: context.l10n.notify_subscribe,
       backgroundColor: Colors.blueAccent,
       icon: Icons.notifications_active,
-      onPressed: () => _subscribeThread(notification),
+      onPressed: () => _subscribeThread(notification, play),
     ));
     actions.add(_buildSlideAction(
       label: context.l10n.notify_unsubscribe,
       backgroundColor: Colors.grey,
       icon: Icons.notifications_off,
-      onPressed: () => _unsubscribeThread(notification),
+      onPressed: () => _unsubscribeThread(notification, play),
     ));
     actions.add(_buildSlideAction(
       label: context.l10n.notify_archive,
@@ -251,10 +265,13 @@ class _NotifyPageState extends State<NotifyPage>
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
-            Icon(
-              Icons.filter_list,
-              size: 18,
-              color: isFiltered ? Colors.blueAccent : Colors.grey.shade600,
+            GSYPulse(
+              key: _repoPulse,
+              child: Icon(
+                Icons.filter_list,
+                size: 18,
+                color: isFiltered ? Colors.blueAccent : Colors.grey.shade600,
+              ),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -276,7 +293,7 @@ class _NotifyPageState extends State<NotifyPage>
             if (isFiltered)
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () => selectedRepoSignal.value = null,
+                onTap: () => _selectRepo(null),
                 child: const Padding(
                   padding: EdgeInsets.all(4),
                   child: Icon(Icons.close, size: 18, color: Colors.grey),
@@ -309,6 +326,12 @@ class _NotifyPageState extends State<NotifyPage>
     }).toList();
   }
 
+  void _selectRepo(String? repo) {
+    if (selectedRepoSignal.value == repo) return;
+    selectedRepoSignal.value = repo;
+    _repoPulse.currentState?.play(repo == null ? PulseCue.clear : PulseCue.filter);
+  }
+
   /// 弹出 BottomSheet 让用户从当前已加载通知里出现过的所有 repo 中选一个。
   /// 用 Set 去重再排序，避免重复项；把"所有仓库"作为第一项 sentinel。
   void _showRepoFilterSheet() {
@@ -332,7 +355,7 @@ class _NotifyPageState extends State<NotifyPage>
                   title: Text(context.l10n.notify_filter_repo_all),
                   selected: selectedRepoSignal.value == null,
                   onTap: () {
-                    selectedRepoSignal.value = null;
+                    _selectRepo(null);
                     Navigator.pop(sheetCtx);
                   },
                 );
@@ -344,7 +367,7 @@ class _NotifyPageState extends State<NotifyPage>
                     maxLines: 1, overflow: TextOverflow.ellipsis),
                 selected: selectedRepoSignal.value == repo,
                 onTap: () {
-                  selectedRepoSignal.value = repo;
+                  _selectRepo(repo);
                   Navigator.pop(sheetCtx);
                 },
               );
@@ -389,30 +412,24 @@ class _NotifyPageState extends State<NotifyPage>
         itemCount: reasons.length + 1,
         separatorBuilder: (_, __) => const SizedBox(width: 6),
         itemBuilder: (chipCtx, i) {
-          if (i == 0) {
-            final isAll = selected == null;
-            return Center(
-              child: ChoiceChip(
-                label: Text(context.l10n.notify_filter_reason_all),
-                selected: isAll,
-                onSelected: (_) => selectedReasonSignal.value = null,
-              ),
-            );
-          }
-          final entry = reasons[i - 1];
-          final rawReason = entry.key;
-          final count = entry.value;
-          final isSelected = selected == rawReason;
-          final label = EventUtils.translateNotifyReason(
-              context.l10n, rawReason);
+          final entry = i == 0 ? null : reasons[i - 1];
+          final reason = entry?.key;
+          final label = entry == null
+              ? context.l10n.notify_filter_reason_all
+              : '${EventUtils.translateNotifyReason(context.l10n, entry.key)} (${entry.value})';
           return Center(
-            child: ChoiceChip(
-              label: Text('$label ($count)'),
-              selected: isSelected,
-              onSelected: (_) {
-                // 二次点已选 chip 视为取消，回到"全部"
-                selectedReasonSignal.value = isSelected ? null : rawReason;
-              },
+            child: GSYPulse.control(
+              key: ValueKey(reason),
+              builder: (play) => ChoiceChip(
+                label: Text(label),
+                selected: selected == reason,
+                onSelected: (checked) {
+                  final next = checked ? reason : null;
+                  if (selectedReasonSignal.value == next) return;
+                  selectedReasonSignal.value = next;
+                  play(next == null ? PulseCue.clear : PulseCue.filter);
+                },
+              ),
             ),
           );
         },
@@ -427,8 +444,9 @@ class _NotifyPageState extends State<NotifyPage>
     if (!mounted) return;
     final ok = res != null && res.result == true;
     if (ok) {
-      notifySignal.remove(notification);
-      GSYPulse.play(context, PulseCue.success);
+      if (notifySignal.remove(notification)) {
+        _inboxPulse.currentState?.play(PulseCue.read);
+      }
     } else {
       showToast(context.l10n.notify_read_failed);
     }
@@ -441,34 +459,40 @@ class _NotifyPageState extends State<NotifyPage>
         notification.id.toString());
     if (!mounted) return;
     if (res.result == true) {
-      notifySignal.remove(notification);
-      GSYPulse.play(context, PulseCue.success);
+      if (notifySignal.remove(notification)) {
+        _inboxPulse.currentState?.play(PulseCue.success);
+      }
       showToast(context.l10n.notify_archive_success);
     } else {
       showToast(context.l10n.notify_archive_failed);
     }
   }
 
-  /// 订阅 thread：不改变列表可见性，仅 toast 反馈结果。
-  Future<void> _subscribeThread(Model.Notification notification) async {
+  /// 订阅操作成功时侧滑按钮通常已收起，反馈交给仍在列表中的原通知行。
+  Future<void> _subscribeThread(
+    Model.Notification notification,
+    ValueChanged<PulseCue> play,
+  ) async {
     final res = await UserRepository.subscribeNotificationThreadRequest(
         notification.id.toString());
     if (!mounted) return;
     if (res.result == true) {
-      GSYPulse.play(context, PulseCue.toggle);
+      play(PulseCue.toggle);
       showToast(context.l10n.notify_subscribe_success);
     } else {
       showToast(context.l10n.notify_subscribe_failed);
     }
   }
 
-  /// 取消订阅：同上，仅 toast。
-  Future<void> _unsubscribeThread(Model.Notification notification) async {
+  Future<void> _unsubscribeThread(
+    Model.Notification notification,
+    ValueChanged<PulseCue> play,
+  ) async {
     final res = await UserRepository.unsubscribeNotificationThreadRequest(
         notification.id.toString());
     if (!mounted) return;
     if (res.result == true) {
-      GSYPulse.play(context, PulseCue.toggle);
+      play(PulseCue.toggle);
       showToast(context.l10n.notify_unsubscribe_success);
     } else {
       showToast(context.l10n.notify_subscribe_failed);
@@ -629,19 +653,21 @@ class _NotifyPageState extends State<NotifyPage>
       appBar: AppBar(
         title: GSYTitleBar(
           context.l10n.notify_title,
-          iconData: GSYICons.NOTIFY_ALL_READ,
-          needRightLocalIcon: true,
-          onRightIconPressed: (_) async {
-            final res = await CommonUtils.runWithLoading(
-              context,
-              () => UserRepository.setAllNotificationAsReadRequest(),
-            );
-            if (res != null && res.result) {
-              if (!mounted) return;
-              GSYPulse.play(this.context, PulseCue.success);
+          rightWidget: IconButton(
+            icon: GSYPulse(
+              key: _inboxPulse,
+              child: const Icon(GSYICons.NOTIFY_ALL_READ, size: 19),
+            ),
+            onPressed: () async {
+              final res = await CommonUtils.runWithLoading(
+                context,
+                () => UserRepository.setAllNotificationAsReadRequest(),
+              );
+              if (!mounted || res == null || !res.result) return;
+              _inboxPulse.currentState?.play(PulseCue.read);
               _forceRefresh();
-            }
-          },
+            },
+          ),
         ),
         bottom: GSYSelectItemWidget(
           [

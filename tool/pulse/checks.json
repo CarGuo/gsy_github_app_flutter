@@ -8,21 +8,21 @@
           "page": "controls",
           "action": "tap",
           "hits": 1,
-          "audible": true
+          "audible": false
         },
         {
           "node": "tab",
           "page": "controls",
           "action": "tap",
           "hits": 1,
-          "audible": true
+          "audible": false
         },
         {
           "node": "armed",
           "page": "controls",
           "action": "tap",
           "hits": 1,
-          "audible": true
+          "audible": false
         },
         {
           "node": "refresh",
@@ -56,35 +56,140 @@
           "page": "controls",
           "action": "tap",
           "hits": 1,
-          "audible": true
+          "audible": false
         },
         {
           "node": "toggle",
           "page": "controls",
           "action": "tap",
           "hits": 1,
-          "audible": true
+          "audible": false
         },
         {
           "node": "success",
           "page": "controls",
           "action": "tap",
           "hits": 1,
-          "audible": true
+          "audible": false
         },
         {
           "node": "reaction",
           "page": "controls",
           "action": "tap",
           "hits": 1,
-          "audible": true
+          "audible": false
         },
         {
           "node": "search",
           "page": "controls",
           "action": "tap",
           "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "drawer",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "filter",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "region",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "clear",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "history",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "expand",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "collapse",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "copy",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "share",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "branch",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "watch",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "unstar",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "send",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
           "audible": true
+        },
+        {
+          "node": "read",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
+        },
+        {
+          "node": "detail",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": false
         }
       ]
     }

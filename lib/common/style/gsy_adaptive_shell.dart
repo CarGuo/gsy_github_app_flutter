@@ -1,9 +1,18 @@
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/logger.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_responsive.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
+
+/// 内屏两栏已经在物理折痕两侧布局完毕。
+class _FoldPanes extends InheritedWidget {
+  const new({required super.child});
+
+  @override
+  bool updateShouldNotify(_FoldPanes oldWidget) => false;
+}
 
 /// 与 UI 框架无关的导航项描述。
 ///
@@ -46,6 +55,50 @@ abstract class GSYAdaptiveNavigationDelegate {
   const new();
 
   bool shouldUseRail(BuildContext context);
+
+  /// 两栏空间不足以再放 Rail 时，仍可配合底部导航显示详情。
+  Widget buildPanes(BuildContext context, Widget master, Widget? detail) {
+    if (detail == null) return master;
+    final fold = context.foldPanes;
+    final panes = Row(
+      children: [
+        Expanded(flex: 42, child: master),
+        VerticalDivider(width: fold?.gap ?? 1, thickness: 1),
+        if (fold == null)
+          Expanded(flex: 58, child: detail)
+        else
+          SizedBox(width: fold.detailWidth, child: detail),
+      ],
+    );
+    if (fold == null) return panes;
+    // 8.2.4：Row 已给铰链留出空间。让栏内弹窗只避让一次，仍保留
+    // SafeArea 和键盘的实时边距，不改变窗口尺寸与分栏决策。
+    final hinge = context.verticalHinge;
+    return _FoldPanes(
+      child: Builder(builder: (ctx) {
+        final media = MediaQuery.of(ctx);
+        return MediaQuery(
+          data: media.copyWith(
+            displayFeatures: [
+              for (final feature in media.displayFeatures)
+                if (feature != hinge) feature,
+            ],
+          ),
+          // 8.2.4：全屏详情下的首页可能仍按旧外屏宽度布局一帧。
+          // 两栏必须同时使用同一份内屏几何，否则旧宽度扣掉新详情宽度后，
+          // 趋势卡片会被压到不足 5dp。父约束更新前只显示可见部分。
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.centerLeft,
+              minWidth: fold.width,
+              maxWidth: fold.width,
+              child: panes,
+            ),
+          ),
+        );
+      }),
+    );
+  }
 
   Widget buildRail({
     required BuildContext context,
@@ -176,7 +229,8 @@ class MaterialAdaptiveNavigationDelegate extends GSYAdaptiveNavigationDelegate {
   new();
 
   @override
-  bool shouldUseRail(BuildContext context) => !context.isCompactWindow;
+  bool shouldUseRail(BuildContext context) =>
+      !context.isCompactWindow && context.foldPanes == null;
 
   @override
   Widget buildRail({
@@ -200,14 +254,16 @@ class MaterialAdaptiveNavigationDelegate extends GSYAdaptiveNavigationDelegate {
           selectedLabelTextStyle: TextStyle(color: indicatorColor),
           unselectedLabelTextStyle: const TextStyle(color: Colors.white70),
           labelType: NavigationRailLabelType.all,
-          destinations: destinations
-              .map((d) => NavigationRailDestination(
-                    icon: Icon(d.icon),
-                    selectedIcon:
-                        d.selectedIcon != null ? Icon(d.selectedIcon) : null,
-                    label: Text(d.label),
-                  ))
-              .toList(),
+          destinations: [
+            for (final (i, d) in destinations.indexed)
+              NavigationRailDestination(
+                icon: GSYPulse(
+                  cue: selectedIndex == i ? PulseCue.tab : null,
+                  child: Icon(selectedIndex == i ? d.selectedIcon ?? d.icon : d.icon),
+                ),
+                label: Text(d.label),
+              ),
+          ],
           selectedIndex: selectedIndex,
           onDestinationSelected: onSelected,
         );
@@ -301,7 +357,9 @@ class MaterialAdaptiveNavigationDelegate extends GSYAdaptiveNavigationDelegate {
 
   @override
   bool canShowTwoPane(BuildContext context) =>
-      context.canShowTwoPane && !_forceFullScreenDetail;
+      !_forceFullScreenDetail &&
+      (context.getInheritedWidgetOfExactType<_FoldPanes>() != null ||
+          context.canShowTwoPane);
 
   @override
   Future<T?> openDetail<T extends Object?>(
@@ -397,6 +455,7 @@ class GSYAdaptiveNavigation {
     _detailNavigatorKey = GlobalKey<NavigatorState>();
     _shellDetailStack.clear();
     _rootNavigatorKey = null;
+    _resumeLayout = null;
     _migrating = false;
   }
 
@@ -441,6 +500,30 @@ class GSYAdaptiveNavigation {
   /// builder 在目标侧重放，保证跨断点业务参数不丢。
   final List<GSYShellDetailEntry> _shellDetailStack = <GSYShellDetailEntry>[];
 
+  // 8.2.4：编辑框持有原页面的 context 和控制器。当前详情还被本栈的
+  // 弹窗覆盖时保留其 Navigator，等它再次成为栈顶再按最新布局迁移。
+  VoidCallback? _resumeLayout;
+
+  bool deferWhileDetailCovered(VoidCallback resume) {
+    final route = _shellDetailStack.lastOrNull?._route;
+    if (route == null || !route.isActive || route.isCurrent) return false;
+    _resumeLayout = resume;
+    return true;
+  }
+
+  void cancelDeferredLayout(VoidCallback resume) {
+    if (_resumeLayout == resume) _resumeLayout = null;
+  }
+
+  void _didReveal(Route<dynamic> top) {
+    final resume = _resumeLayout;
+    if (resume == null || _shellDetailStack.lastOrNull?._route != top) return;
+    _resumeLayout = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) => resume());
+  }
+
+  bool get hasShellDetail => _shellDetailStack.isNotEmpty;
+
   /// 只暴露只读快照（routeName 列表），避免调用点越权修改内部记账；
   /// 契约测试与真机诊断可以按序读取当前 shellDetail 栈顶。
   List<String> get debugShellDetailRouteNames =>
@@ -469,7 +552,7 @@ class GSYAdaptiveNavigation {
 
   /// 断点跨越时的路由迁移入口。
   ///
-  /// 由 [GSYTabBarWidget.didChangeMetrics] 检测到 `canShowTwoPane` 翻转后
+  /// 由首页布局检测到 `canShowTwoPane` 翻转后
   /// 调用；根据当前 `canShowTwoPane` 结论把 shellDetail 记账栈里的 entries
   /// 全部搬到目标 Navigator：
   /// - `toTwoPane=true`：把 root 栈上的 shellDetail routes 依次 pop → 用
@@ -500,26 +583,14 @@ class GSYAdaptiveNavigation {
     final entries = List<GSYShellDetailEntry>.from(_shellDetailStack);
     _migrating = true;
     try {
-      // 1. 从源 Navigator 弹掉所有 shellDetail routes（自栈顶向下）。
-      //
-      // 反向迁移（expanded→compact）时源是 detailNav，但**这时 shell 已经
-      // rebuild**（[GSYTabBarWidget.build] 里 expanded 分支的 Row 已不再
-      // 装配右列 Navigator），`_detailNavigatorKey.currentState` 已经变成
-      // null；对应的 detail Navigator element 已被 dispose，栈里的 routes
-      // 也随之释放，**不需要也不能再 pop**（`detailNav!` 会 NPE）。
-      //
-      // 事故复盘（2026-09-04）：初版写成 `source = toTwoPane ? rootNav :
-      // detailNav!`，expanded→compact 触发 didChangeMetrics 时 detail
-      // Navigator 已 unmount，`detailNav!` 直接抛 "Null check operator used
-      // on a null value" @ line 504，导致迁移中断、Search 页丢失。
-      // 修复：source 允许为 null，null 时视作"源已释放，直接跳到 target
-      // 重放"即可。
-      final NavigatorState? source = toTwoPane ? rootNav : detailNav;
-      if (source != null) {
-        for (var i = entries.length - 1; i >= 0; i--) {
-          if (source.canPop()) {
-            source.pop();
-          }
+      // 8.2.4：只移除对应详情。根层还可能有弹窗，按数量 pop 会误关它。
+      // 切回单栏时原内嵌 Navigator 通常已卸载，无需再操作它。
+      final source = toTwoPane ? rootNav : detailNav;
+      for (final entry in entries.reversed) {
+        final route = entry._route;
+        if (source != null && route != null && route.navigator == source &&
+            route.isActive) {
+          source.removeRoute(route);
         }
       }
       // 2. 在目标 Navigator 用 builder 依次 push（栈底→栈顶顺序）
@@ -527,6 +598,7 @@ class GSYAdaptiveNavigation {
       _shellDetailStack.clear();
       for (final entry in entries) {
         final route = _buildShellDetailRoute(entry, toTwoPane: toTwoPane);
+        entry._route = route;
         _shellDetailStack.add(entry);
         // ignore: unawaited_futures
         target.push(route);
@@ -593,6 +665,12 @@ class GSYAdaptiveNavigation {
   bool canShowTwoPane(BuildContext context) =>
       _delegate.canShowTwoPane(context);
 
+  // 8.2.4：折叠时被菜单覆盖的详情仍在原 Navigator 中。后续编辑框
+  // 必须同栈，才能等确认回调结束再迁移详情，不能仅按新屏宽决定。
+  bool useRootForModal(BuildContext context) =>
+      Navigator.of(context) != detailNavigatorKey.currentState &&
+      !canShowTwoPane(context);
+
   Future<T?> openDetail<T extends Object?>(
     BuildContext context,
     Widget detail, {
@@ -610,22 +688,17 @@ class GSYAdaptiveNavigation {
     _shellDetailStack.add(entry);
   }
 
-  /// 从记账栈里移除最新一条（供 [_ShellDetailRouteObserver.didPop] 使用）。
-  void _popShellDetailEntry(String? routeName) {
+  // 同一个仓库可以多次入栈。路由名只用于首次关联，之后按实例识别，
+  // 避免弹窗、菜单或同名页面返回时误删仍显示的详情。
+  void _bindShellDetailRoute(Route<dynamic> route) {
+    if (_migrating || _shellDetailStack.isEmpty) return;
+    final entry = _shellDetailStack.last;
+    if (entry.routeName == route.settings.name) entry._route ??= route;
+  }
+
+  void _popShellDetailEntry(Route<dynamic> route) {
     if (_migrating) return;
-    if (_shellDetailStack.isEmpty) return;
-    // 通常 pop 的就是栈顶，routeName 可用作诊断/防御。
-    if (routeName == null || _shellDetailStack.last.routeName == routeName) {
-      _shellDetailStack.removeLast();
-      return;
-    }
-    // 出现顺序错乱（例如 route 通过 pushReplacement 更替），退化为按名字找
-    for (var i = _shellDetailStack.length - 1; i >= 0; i--) {
-      if (_shellDetailStack[i].routeName == routeName) {
-        _shellDetailStack.removeAt(i);
-        return;
-      }
-    }
+    _shellDetailStack.removeWhere((entry) => entry._route == route);
   }
 
   /// 工厂方法：为每个需要 observe 的 Navigator 创建一个**独立**的
@@ -661,15 +734,14 @@ class GSYAdaptiveNavigation {
 /// （[NavigatorUtils]）传入，天然捕获业务参数（userName / reposName /
 /// centerPosition / ...），因此重放后业务上下文保住。
 ///
-/// 类型公开是刻意：[NavigatorUtils] 在 push 之前需要构造 entry，虚构一个
-/// 私有类型 + factory 函数并没有隔离价值，还额外一层拆包。字段全 final，
-/// 消费方持有引用也没有让 GSYAdaptiveNavigation 状态被外部改的风险。
-@immutable
+/// 业务参数只读，实际路由由导航观察者关联，供迁移时精确移除。
 class GSYShellDetailEntry {
   final String routeName;
   final WidgetBuilder builder;
 
-  const new({required this.routeName, required this.builder});
+  Route<dynamic>? _route;
+
+  new({required this.routeName, required this.builder});
 }
 
 /// 观察 shellDetail 记账栈的 [NavigatorObserver]。
@@ -683,13 +755,23 @@ class _ShellDetailRouteObserver extends NavigatorObserver {
   new(this._owner);
 
   @override
+  void didChangeTop(Route<dynamic> topRoute, Route<dynamic>? previousTopRoute) {
+    _owner._didReveal(topRoute);
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    _owner._bindShellDetailRoute(route);
+  }
+
+  @override
   void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    _owner._popShellDetailEntry(route.settings.name);
+    _owner._popShellDetailEntry(route);
   }
 
   @override
   void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) {
-    _owner._popShellDetailEntry(route.settings.name);
+    _owner._popShellDetailEntry(route);
   }
 }
 

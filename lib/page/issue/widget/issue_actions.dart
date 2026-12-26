@@ -5,6 +5,7 @@ import 'package:gsy_github_app_flutter/model/issue.dart';
 import 'package:gsy_github_app_flutter/page/issue/widget/issue_header_item.dart';
 import 'package:gsy_github_app_flutter/redux/gsy_state.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_flex_button.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:material_ui/material_ui.dart';
 
 // 8.2.1 仓库管理员也只能编辑自己的内容。按 GitHub 用户 ID 判断，
@@ -20,8 +21,8 @@ bool canEditIssueComment(Issue comment, int? viewerId) =>
 
 class IssueFooterActions extends StatelessWidget {
   final IssueHeaderViewModel issue;
-  final VoidCallback onReply;
-  final VoidCallback onEdit;
+  final ValueChanged<ValueChanged<PulseCue>> onReply;
+  final ValueChanged<ValueChanged<PulseCue>> onEdit;
 
   const new({
     super.key,
@@ -38,9 +39,12 @@ class IssueFooterActions extends StatelessWidget {
       builder: (context, canEdit) => Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          TextButton(
-            onPressed: onReply,
-            child: Text(context.l10n.issue_reply, style: GSYConstant.smallText),
+          GSYPulse.control(
+            highlightResult: true,
+            builder: (play) => TextButton(
+              onPressed: () => onReply(play),
+              child: Text(context.l10n.issue_reply, style: GSYConstant.smallText),
+            ),
           ),
           if (canEdit) ...[
             Container(
@@ -48,9 +52,11 @@ class IssueFooterActions extends StatelessWidget {
               height: 30.0,
               color: GSYColors.subLightTextColor,
             ),
-            TextButton(
-              onPressed: onEdit,
-              child: Text(context.l10n.issue_edit, style: GSYConstant.smallText),
+            GSYPulse.control(
+              builder: (play) => TextButton(
+                onPressed: () => onEdit(play),
+                child: Text(context.l10n.issue_edit, style: GSYConstant.smallText),
+              ),
             ),
           ],
         ],
@@ -62,7 +68,7 @@ class IssueFooterActions extends StatelessWidget {
 class IssueCommentActions extends StatelessWidget {
   final Issue comment;
   final VoidCallback onEdit;
-  final VoidCallback onCopy;
+  final ValueChanged<ValueChanged<PulseCue>> onCopy;
 
   const new({
     super.key,
@@ -95,10 +101,12 @@ class IssueCommentActions extends StatelessWidget {
                   text: context.l10n.issue_edit_issue_edit_commit,
                   onPress: onEdit,
                 ),
-              GSYFlexButton(
-                color: GSYColors.white,
-                text: context.l10n.issue_edit_issue_copy_commit,
-                onPress: onCopy,
+              GSYPulse.control(
+                builder: (play) => GSYFlexButton(
+                  color: GSYColors.white,
+                  text: context.l10n.issue_edit_issue_copy_commit,
+                  onPress: () => onCopy(play),
+                ),
               ),
             ],
           ),

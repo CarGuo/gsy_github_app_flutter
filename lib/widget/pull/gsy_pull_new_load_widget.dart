@@ -413,18 +413,17 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
             pulledExtent! > iosRefreshHeight ? pulledExtent : iosRefreshHeight,
         // 8.2.3：手指停住后星光仍在变化，只重绘指示器。
         child: RepaintBoundary(
-          child: GSYPulse(
-            playOnMount: true,
-            cue: switch (_userPull ? refreshState : null) {
+          child: GSYRivePullAnimation(
+            feedback: switch (_userPull ? refreshState : null) {
               IOS.RefreshIndicatorMode.armed => PulseCue.armed,
               IOS.RefreshIndicatorMode.refresh => PulseCue.refresh,
               _ => null,
             },
-            child: GSYRivePullAnimation(
-              pulledExtent: pulledExtent,
-              refreshTriggerPullDistance: iosRefreshHeight,
-              playAuto: refreshState == IOS.RefreshIndicatorMode.refresh,
-            ),
+            pulledExtent: pulledExtent,
+            refreshTriggerPullDistance: iosRefreshHeight,
+            armed: refreshState == IOS.RefreshIndicatorMode.armed,
+            playAuto: refreshState == IOS.RefreshIndicatorMode.refresh,
+            finishing: refreshState == IOS.RefreshIndicatorMode.done,
           ),
         ),
       ),

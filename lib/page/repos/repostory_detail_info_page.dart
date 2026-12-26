@@ -146,8 +146,9 @@ class ReposDetailInfoPageState extends State<ReposDetailInfoPage>
     List<Widget> bottomWidget = (provider.bottomModel == null)
         ? []
         : <Widget>[
-            // 8.2.3：仅用户加星成功时反馈，初次拉取、取消或失败均静音。
+            // 8.2.4：只对成功操作播放对应反馈，初次拉取或失败均静音。
             GSYPulse(
+              highlightResult: true,
               key: _starPulse,
               child: _renderBottomItem(
                 provider.bottomModel!.starText,
@@ -160,7 +161,7 @@ class ReposDetailInfoPageState extends State<ReposDetailInfoPage>
                   );
                   if (result != null && result.result) {
                     if (!mounted) return;
-                    if (adding) _starPulse.currentState?.play(PulseCue.star);
+                    _starPulse.currentState?.play(adding ? PulseCue.star : PulseCue.unstar);
                     showRefreshLoading();
                   }
                 },
@@ -180,7 +181,7 @@ class ReposDetailInfoPageState extends State<ReposDetailInfoPage>
                   );
                   if (result != null && result.result) {
                     if (!mounted) return;
-                    _watchPulse.currentState?.play(PulseCue.toggle);
+                    _watchPulse.currentState?.play(PulseCue.watch);
                     showRefreshLoading();
                   }
                 },

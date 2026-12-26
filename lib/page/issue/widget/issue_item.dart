@@ -9,6 +9,7 @@ import 'package:gsy_github_app_flutter/common/utils/navigator_utils.dart';
 import 'package:gsy_github_app_flutter/page/issue/widget/reactions_bar.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_card_item.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_icon_text.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/markdown/gsy_markdown_widget.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_user_icon_widget.dart';
 
@@ -21,6 +22,9 @@ class IssueItem extends StatelessWidget {
   ///点击
   final GestureTapCallback? onPressed;
 
+  /// 8.2.4：编辑菜单在提交前已经关闭，成功后只动对应评论的时间标记。
+  final ValueChanged<ValueChanged<PulseCue>>? onCommentPressed;
+
   ///长按
   final GestureTapCallback? onLongPress;
 
@@ -31,11 +35,12 @@ class IssueItem extends StatelessWidget {
   final bool limitComment;
 
   /// 点击 reaction chip 时的回调（仅评论卡片使用）
-  final void Function(String content, bool isAdd)? onReactionToggle;
+  final ReactionToggle? onReactionToggle;
 
   const new(this.issueItemViewModel,
       {super.key,
       this.onPressed,
+      this.onCommentPressed,
       this.onLongPress,
       this.hideBottom = false,
       this.limitComment = true,
@@ -184,9 +189,16 @@ class IssueItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final time = Text(
+      issueItemViewModel.actionTime(context.l10n),
+      style: GSYConstant.smallSubText,
+      textAlign: TextAlign.end,
+    );
+    final openComment = onCommentPressed;
+    late ValueChanged<PulseCue> feedback;
     return GSYCardItem(
       child: InkWell(
-        onTap: onPressed,
+        onTap: openComment == null ? onPressed : () => openComment(feedback),
         onLongPress: onLongPress,
         child: Padding(
           padding: const EdgeInsets.only(
@@ -236,11 +248,12 @@ class IssueItem extends StatelessWidget {
                           const SizedBox(width: 6),
                           Flexible(
                             flex: 2,
-                            child: Text(
-                              issueItemViewModel.actionTime(context.l10n),
-                              style: GSYConstant.smallSubText,
-                              textAlign: TextAlign.end,
-                            ),
+                            child: openComment == null
+                                ? time
+                                : GSYPulse.control(builder: (play) {
+                                    feedback = play;
+                                    return time;
+                                  }),
                           ),
                         ],
                       ),

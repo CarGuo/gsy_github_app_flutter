@@ -121,7 +121,7 @@ class _PullHarness(final WidgetTester tester) {
 }
 
 void main() {
-  testWidgets('动态页首次模拟下拉及手动刷新后的恢复下拉静音，手动越线和刷新各响一次', (tester) async {
+  testWidgets('动态页首次模拟下拉及手动刷新后的恢复下拉静音，手动越线有光晕，仅松手刷新响一次', (tester) async {
     final h = _PullHarness(tester);
     await h.mount();
     await h.simulatePull();
@@ -131,6 +131,7 @@ void main() {
 
     final drag = await h.pullPastTrigger();
     expect(h.recorder.cues, [PulseCue.armed]);
+    expect(h.recorder.cues.where((cue) => cue.hasAudio), isEmpty);
     await drag.moveBy(const Offset(0, 20));
     await tester.pump();
     expect(h.requests, hasLength(1));
@@ -139,6 +140,7 @@ void main() {
     await h.waitForRefresh();
     expect(h.requests, hasLength(2));
     expect(h.recorder.cues, [PulseCue.armed, PulseCue.refresh]);
+    expect(h.recorder.cues.where((cue) => cue.hasAudio), [PulseCue.refresh]);
     await h.setPulse(false);
     await h.setPulse(true);
     await h.finishRefresh();

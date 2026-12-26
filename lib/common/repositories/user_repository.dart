@@ -721,13 +721,9 @@ class UserRepository {
     }, true);
   }
 
-  static searchTrendUserRequest(String location, {String? cursor}) async {
+  static Future<DataResult> searchTrendUserRequest(String location,
+      {String? cursor}) async {
     var result = await getTrendUser(location, cursor: cursor);
-    // 诊断挂账：China User Trend 页面出现"转场结束停在空白"时，root cause
-    // 有三种典型分支需要区分——(a) GraphQL 返回 errors（rate-limit / query
-    // 复杂度）导致 result.data 为 null；(b) search.user 数组为空（location
-    // query 语义变化）；(c) result 本身为 null（网络层直接挂）。这里把三种
-    // 分支都记账到 talker，方便 debug_data_page 侧和真机 stdout 定位。
     if (result == null) {
       talker.warning(
           'searchTrendUserRequest location=$location cursor=$cursor: '
@@ -739,21 +735,20 @@ class UserRepository {
           'searchTrendUserRequest location=$location cursor=$cursor: '
           'GraphQL exception=${result.exception}');
     }
-    if (result.data != null) {
-      var endCursor = result.data!["search"]["pageInfo"]["endCursor"];
-      var dataList = result.data!["search"]["user"];
-      if (dataList == null || dataList.length == 0) {
-        talker.warning(
-            'searchTrendUserRequest location=$location cursor=$cursor: '
-            'search.user 为空（GraphQL 语义可能变了 or 数据真的空）');
-        return DataResult(null, false);
-      }
+    final search = result.data?['search'];
+    final dataList = search?['user'];
+    if (dataList is List) {
+      // 8.2.4：国家榜单可能只有一页，末页也可能有 endCursor。
+      final pageInfo = search['pageInfo'];
+      final endCursor = pageInfo?['endCursor'] as String?;
+      final hasMore = pageInfo?['hasNextPage'] == true &&
+          endCursor != null && endCursor.isNotEmpty;
       List<SearchUserQL> dataResult = [];
       int orgCount = 0;
       int unknownCount = 0;
       final Map<String, int> unknownTypeStats = {};
-      dataList.forEach((item) {
-        final node = item["user"];
+      for (final item in dataList) {
+        final node = item?["user"];
         // search(type:USER,...) 的 node 是 SearchResultItem union。GitHub 语义上
         // "USER 搜索"包含 Organization——`sort:followers` 排 China 榜顶部时字节 /
         // 腾讯 / 阿里 / PaddlePaddle 等 org 帐号必然混入。GSY 侧 PersonPage 已经
@@ -766,24 +761,25 @@ class UserRepository {
         if (typename == 'User' || typename == 'Organization') {
           if (typename == 'Organization') orgCount++;
           dataResult.add(SearchUserQL.fromMap(node));
-          return;
+          continue;
         }
         // 未知类型（union 未来新增 / 极端边界）仍然丢弃，避免渲染空壳卡片。
         unknownCount++;
         final key = typename ?? 'null';
         unknownTypeStats[key] = (unknownTypeStats[key] ?? 0) + 1;
-      });
+      }
       if (orgCount > 0 || unknownCount > 0) {
         talker.info(
             'searchTrendUserRequest location=$location cursor=$cursor: '
             'org=$orgCount / unknown=$unknownCount(分布=$unknownTypeStats) / '
             '总渲染=${dataResult.length}/${dataList.length}');
       }
-      return DataResult((dataResult, endCursor), true);
+      return DataResult(
+          (users: dataResult, nextCursor: hasMore ? endCursor : null), true);
     } else {
       talker.warning(
           'searchTrendUserRequest location=$location cursor=$cursor: '
-          'result.data is null（多半是 GraphQL errors 被兜底，看上面 exception 行）');
+          'search.user is missing');
       return DataResult(null, false);
     }
   }

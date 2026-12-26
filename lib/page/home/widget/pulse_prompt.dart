@@ -15,6 +15,7 @@ Future<void> showPulsePromptIfNeeded(BuildContext context) async {
     return;
   }
 
+  final enable = GlobalKey<GSYPulseState>();
   final route = DialogRoute<bool>(
     context: context,
     barrierDismissible: false,
@@ -29,7 +30,10 @@ Future<void> showPulsePromptIfNeeded(BuildContext context) async {
         ),
         FilledButton(
           onPressed: () => Navigator.pop(context, true),
-          child: Text(context.l10n.home_pulse_enable),
+          child: GSYPulse(
+            key: enable,
+            child: Text(context.l10n.home_pulse_enable),
+          ),
         ),
       ],
     ),
@@ -40,7 +44,7 @@ Future<void> showPulsePromptIfNeeded(BuildContext context) async {
       context,
       listen: false,
     ).read(appPulseStateProvider.notifier).change(enabled);
-    if (enabled) GSYPulse.play(context, PulseCue.enable);
+    if (enabled) enable.currentState?.play(PulseCue.enable);
   }
   // 更新提示需等弹窗退出动画结束，不能只等 pop 返回选择结果。
   await route.completed;

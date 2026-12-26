@@ -38,7 +38,7 @@
   "home_vibration": "振動フィードバック",
   "home_pulse": "効果音とモーション",
   "home_pulse_prompt_title": "効果音とモーションをオンにしますか？",
-  "home_pulse_prompt_body": "タブの切り替え、引っ張って更新、リアクションなどの操作に、短い効果音とアニメーションが付きます。ホームのサイドバーでいつでも変更できます。",
+  "home_pulse_prompt_body": "普段の操作は小さなアニメーションだけです。指を離して更新したときや、スターの追加や投稿の送信に成功したときだけ、控えめな効果音が鳴ります。ホームのサイドバーでいつでも変更できます。",
   "home_pulse_keep_off": "オフのまま",
   "home_pulse_enable": "オンにする",
   "home_change_grey": "グレースケール",
@@ -81,7 +81,11 @@
   "home_dynamic": "アクティビティ",
   "home_trend": "トレンド",
   "home_my": "マイ",
-  "trend_user_title": "中国ユーザートレンド",
+  "trend_user_title": "ユーザートレンド",
+  "trend_user_select_country": "国を選択",
+  "trend_user_auto": "アプリの言語に合わせる（{country}）",
+  "trend_user_country": "{code, select, CN{中国} US{アメリカ} JP{日本} KR{韓国} GB{イギリス} IN{インド} DE{ドイツ} FR{フランス} CA{カナダ} AU{オーストラリア} BR{ブラジル} SG{シンガポール} other{{code}}}",
+  "trend_user_retry": "読み込めませんでした。タップして再試行",
   "trend_day": "今日",
   "trend_week": "週間",
   "trend_month": "月間",
@@ -531,5 +535,5 @@
   "two_pane_detail_empty_title": "左のリストから項目を選択",
   "two_pane_detail_empty_hint": "選択した項目の詳細がここに表示されます",
   "home_force_full_screen_detail_title": "詳細を常に全画面で開く",
-  "home_force_full_screen_detail_subtitle": "大画面でも詳細を全画面で表示し、二列表示を無効化します"
+  "home_force_full_screen_detail_subtitle": "詳細を常に全画面で開きます。オフにすると、十分な幅のある大画面や折りたたみ端末の内側画面で一覧と詳細を並べて表示します。"
 }

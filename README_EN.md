@@ -130,15 +130,31 @@
 
 ### Pull to refresh and interaction feedback
 
-Pull down slowly on the Feed tab to rotate the Earth and Moon. Hold still and the stars keep twinkling. With feedback enabled, a soft tick marks the refresh threshold. Release to hear a short note from a xiao, a Chinese bamboo flute. Short pulls and automatic refreshes stay silent.
+Pull down on the Feed tab to travel through a field of stars toward a rotating Earth. Hold still and watch the coastlines slip into shadow. The rim brightens at the refresh threshold. Release to see light sweep across the horizon, accompanied by a soft pulse if feedback is enabled. Short pulls and automatic refreshes stay silent.
 
-<img src="./docs/images/dynamic-earth.png" width="420" alt="Sunrise over Earth, the Moon and stars in the pull-to-refresh header"/>
+<a href="./docs/images/dynamic-earth.png"><img src="./docs/images/dynamic-earth.webp" width="420" alt="Phone recording of the rotating Earth, a moving rim of light, the Moon and twinkling stars"/></a>
 
-On your first visit to the home screen, choose whether to enable **Sound and motion**. The app stays silent until you opt in. Change your preference anytime in the sidebar, just below the independent **Vibration** switch. Switching tabs, searching, starring a repository and adding a reaction each have distinct feedback. Long release notes scroll within the update dialog while the title and buttons stay visible.
+On your first visit to the home screen, choose whether to enable **Sound and motion**. The app stays silent until you opt in. Change your preference anytime in the sidebar, just below the independent **Vibration** switch. Tabs, filters and activity groups animate silently. Only releasing to refresh, successfully starring a repository, and successfully sending a post or reply play a sound. Long release notes scroll while the title and buttons stay visible.
 
 <img src="./docs/images/pulse-en.png" width="320" alt="Separate Vibration and Sound and motion switches in the home sidebar"/>
 
-Use [Rive CLI](./docs/03-runbooks/flare-rive-migration.md#重建下拉地球) to adjust the lighting and [Pulse Kit](./tool/pulse/README.md) to edit, audition and test the ten feedback scenes. Normal builds use the exported assets.
+Use [Rive CLI](./docs/03-runbooks/flare-rive-migration.md#重建下拉地球) to rebuild the sky and globe texture and [Pulse Kit](./tool/pulse/README.md) to edit, audition and test all 25 feedback scenes. Normal builds use the exported assets.
+
+### Details on foldables
+
+On a medium-width inner screen, navigation moves to the bottom when both sides of the vertical fold have room for a list. Tap a repository on the left to see its details on the right. To read a long comment or review code across the whole screen, turn on **Force full-screen detail** in the home sidebar. The open repository moves with you. The cover screen uses one pane. Screens at least 840 dp wide keep the navigation rail.
+
+| List and details side by side | Force full-screen detail on the same screen |
+| :---: | :---: |
+| <img src="./docs/images/fold-split-en.png" width="360" alt="Trending on the left and the GSY repository on the right, with navigation at the bottom"/> | <img src="./docs/images/fold-forced-en.png" width="360" alt="The same repository fills the inner screen"/> |
+
+### User trends
+
+On the Trending tab, tap the user icon in the lower right, then tap the country name in the upper right. Choose from 12 countries. The app remembers your choice. Select **App language** to follow the interface locale again.
+
+Results include people and organizations, sorted by followers. The search uses the location on each GitHub profile, so an account listing only a city may be missing. Results load in groups of 20. A single progress indicator appears on first load and when switching countries.
+
+<img src="./docs/images/trends-en.png" width="230" alt="Trending users on the cover screen with United States selected in the top right"/>
 
 ### Example Images
 

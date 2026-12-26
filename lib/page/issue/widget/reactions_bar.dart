@@ -2,6 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:gsy_github_app_flutter/common/localization/extension.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/model/reactions.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_reaction_pulse.dart';
+
+typedef ReactionToggle = void Function(
+  String content, bool isAdd, ValueChanged<PulseCue> feedback,
+);
 
 /// 展示并触发 issue / comment 的 reactions
 ///
@@ -24,7 +30,7 @@ class ReactionsBar extends StatelessWidget {
   /// 点击 chip 回调
   /// - [content] 官方 8 种之一：+1/-1/laugh/hooray/confused/heart/rocket/eyes
   /// - [isAdd]  true=添加，false=删除（点已存在 chip 走 false，"+"入口选一个走 true）
-  final void Function(String content, bool isAdd)? onToggle;
+  final ReactionToggle? onToggle;
 
   const new({
     super.key,
@@ -35,24 +41,27 @@ class ReactionsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (onToggle == null) return _chips(null);
+    return GSYReactionPulse(builder: _chips);
+  }
+
+  Widget _chips(GSYReactionPulseState? targets) {
     final chips = <Widget>[];
     for (final e in reactions.entries) {
       if (e.count <= 0) continue;
-      chips.add(_ReactionChip(
+      final chip = _ReactionChip(
         emoji: e.emoji,
         count: e.count,
-        onTap: onToggle == null
+        onTap: targets == null
             ? null
-            : () {
-                // 点已存在 chip = 尝试 remove；上层若发现当前用户其实没 react
-                // 过（GET 反查拿不到 reactionId），会降级为 add，实现 toggle
-                // 语义。
-                onToggle!(e.content, false);
-              },
-      ));
+            : () => onToggle!(e.content, false, targets.feedback(e.content)),
+      );
+      chips.add(targets?.bind(chip, content: e.content) ?? chip);
     }
-    if (showAddEntry && onToggle != null) {
-      chips.add(_AddReactionButton(onSelected: (c) => onToggle!(c, true)));
+    if (showAddEntry && targets != null) {
+      chips.add(targets.bind(_AddReactionButton(
+        onSelected: (c) => onToggle!(c, true, targets.feedback(c)),
+      )));
     }
     if (chips.isEmpty) return const SizedBox.shrink();
     return Padding(

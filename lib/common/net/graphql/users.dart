@@ -17,107 +17,46 @@
 /// - `followers`：Organization 无 → 组织的"关注度"用 `membersWithRole.totalCount`
 ///   近似（成员数），Repository 层映射到 `followers` 字段以复用 UI
 /// - `lang`：User / Organization 都取最高星标仓库的 `primaryLanguage`。
-///   2026-10-24 / FPR-120：语言组成连接的首项不能代表主语言；首屏与游标
-///   两份查询保持相同语义，不改变最高星标仓库的选择范围。
+///   2026-10-24 / FPR-120：语言组成连接的首项不能代表主语言。
 ///
 /// 加 `__typename` 让 Repository 层用 `node['__typename']` 做严格判据，区分
 /// User / Organization 分支映射（比 `login == null` 兜底更清晰），并把
 /// isOrganization 传递到 UI 层加"组织"徽标。
+///
+/// 8.2.4：每个账号还需查询最高星标仓库。美国榜一次取 100 条会超出
+/// GitHub 查询资源限制，首屏和翻页共用较小的分页，保留主语言和组织信息。
 const String readTrendUser = r'''
-query getTrendUser($location: String!){
-  search(type: USER, query: $location, first: 100) {
+query getTrendUser($location: String!, $after: String) {
+  search(type: USER, query: $location, first: 20, after: $after) {
     pageInfo {
+      hasNextPage
       endCursor
     }
     user: edges {
       user: node {
-      		__typename
-      		... on User {
-            name,
-            avatarUrl,
-            followers {
-              totalCount
-            },
-            bio,
-            login,
-            lang: repositories(orderBy: {field: STARGAZERS, direction: DESC}, first:1) {
-              nodes{
-                name
-                primaryLanguage {
-                  name
-                }
-              }
-            }
+        __typename
+        ... on User {
+          name
+          avatarUrl
+          followers { totalCount }
+          bio
+          login
+          lang: repositories(orderBy: {field: STARGAZERS, direction: DESC}, first: 1) {
+            nodes { primaryLanguage { name } }
           }
-      		... on Organization {
-            name,
-            avatarUrl,
-            login,
-            description,
-            membersWithRole {
-              totalCount
-            },
-            lang: repositories(orderBy: {field: STARGAZERS, direction: DESC}, first:1) {
-              nodes{
-                name
-                primaryLanguage {
-                  name
-                }
-              }
-            }
+        }
+        ... on Organization {
+          name
+          avatarUrl
+          login
+          description
+          membersWithRole { totalCount }
+          lang: repositories(orderBy: {field: STARGAZERS, direction: DESC}, first: 1) {
+            nodes { primaryLanguage { name } }
           }
+        }
       }
-    } 
-  }
-}
-''';
-
-
-const String readTrendUserByCursor = r'''
-query getTrendUser($location: String!,  $after: String!){
-  search(type: USER, query: $location, first: 100, after: $after) {
-    pageInfo {
-      endCursor
     }
-    user: edges {
-      user: node {
-      		__typename
-      		... on User {
-            name,
-            avatarUrl,
-            followers {
-              totalCount
-            },
-            bio,
-            login,
-            lang: repositories(orderBy: {field: STARGAZERS, direction: DESC}, first:1) {
-              nodes{
-                name
-                primaryLanguage {
-                  name
-                }
-              }
-            }
-          }
-      		... on Organization {
-            name,
-            avatarUrl,
-            login,
-            description,
-            membersWithRole {
-              totalCount
-            },
-            lang: repositories(orderBy: {field: STARGAZERS, direction: DESC}, first:1) {
-              nodes{
-                name
-                primaryLanguage {
-                  name
-                }
-              }
-            }
-          }
-      }
-    } 
   }
 }
 ''';
