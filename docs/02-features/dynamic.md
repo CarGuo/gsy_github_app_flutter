@@ -4,7 +4,8 @@
 
 - `lib/page/dynamic/dynamic_page.dart`
 - `lib/page/dynamic/dynamic_bloc.dart`
-- `lib/common/repositories/repos_repository.dart`
+- `lib/common/repositories/event_repository.dart`
+- `lib/widget/pull/gsy_pull_new_load_widget.dart`
 - `lib/common/utils/event_utils.dart`
 
 ## 当前实现
@@ -24,6 +25,12 @@
 2. 再触发刷新
 3. 页面恢复到前台时，如果已有数据则再次触发刷新
 4. 列表项点击后通过 `EventUtils.ActionUtils`（[event_utils.dart#L523](file:///d:/workspace/project/gsy_github_app_flutter/lib/common/utils/event_utils.dart#L523)，类是 [EventUtils](file:///d:/workspace/project/gsy_github_app_flutter/lib/common/utils/event_utils.dart#L40)，`ActionUtils` 是它的静态方法）分发跳转；同类工具还有 `EventUtils.getActionAndDes` 用于把 event 翻译成本地化文案
+
+## 手动刷新反馈
+
+`DynamicBloc.requestRefresh` 按账号记录最近展示过的首屏事件 ID，最多保留两页的数量，同时记住首条事件最新的已知时间。网络结果的首条事件只有在 ID 非空、近期未出现，且已知时间没有倒退时，才会报告 `newActivity`。空结果按刷新成功处理。请求失败时保留原列表和分页进度。
+
+手动下拉至刷新位置后松手，星球上先掠过一道光。开启[音效与动效](../../tool/pulse/README.md)后，`GSYPullLoadWidget` 会根据最终结果播放普通刷新音、新动态音或失败提示音，每次刷新只响一次。收到新动态时，第一张卡片轻抬并闪出星点。缓存读取、首次加载、恢复前台的自动刷新和上拉翻页都保持静音。手动刷新过程中切走动态页或退到后台，结果只更新列表，返回时不会补播。
 
 ## 状态管理
 

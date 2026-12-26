@@ -139,7 +139,7 @@ void main() {
     return tester.widget<Transform>(transform.first).transform;
   }
 
-  testWidgets('加星成功上抬，取消成功回弹，首次加载、请求中、失败和关闭反馈时静音', (tester) async {
+  testWidgets('加星失败时只轻摇一次，重试成功上抬，取消成功回弹，请求中和关闭反馈时静音', (tester) async {
     await mountFooter(tester);
 
     await tester.tap(find.text('Star'));
@@ -147,8 +147,14 @@ void main() {
     expect(network.requests, [false]);
     expect(recorder.cues, isEmpty);
     network.pending.complete(DataResult(null, false));
+    await tester.pump();
+    await tester.pump(PulseCue.failure.duration ~/ 10);
+    expect(buttonMotion(tester, 'Star').entry(0, 3), lessThan(0));
+    expect(buttonMotion(tester, 'Watch').isIdentity(), isTrue);
     await tester.pumpAndSettle();
-    expect(recorder.cues, isEmpty);
+    expect(buttonMotion(tester, 'Star').isIdentity(), isTrue);
+    expect(recorder.cues, [PulseCue.failure]);
+    recorder.cues.clear();
 
     await tester.tap(find.text('Star'));
     await tester.pump();

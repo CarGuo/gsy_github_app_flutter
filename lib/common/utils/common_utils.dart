@@ -399,6 +399,7 @@ class CommonUtils {
     ValueChanged<String>? onTitleChanged,
     ValueChanged<String> onContentChanged,
     VoidCallback onPressed, {
+    GlobalKey<GSYPulseState>? submitPulseKey,
     TextEditingController? titleController,
     TextEditingController? valueController,
     bool needTitle = true,
@@ -415,6 +416,7 @@ class CommonUtils {
               onTitleChanged,
               onContentChanged,
               onPressed,
+              submitPulseKey: submitPulseKey,
               titleController: titleController,
               valueController: valueController,
               needTitle: needTitle,

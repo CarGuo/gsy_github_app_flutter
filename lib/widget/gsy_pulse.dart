@@ -26,6 +26,11 @@ class GSYPulse extends StatefulWidget {
        cue = null,
        playOnMount = false;
 
+  static bool enabled(BuildContext context) =>
+      context.mounted &&
+      (context.findAncestorWidgetOfExactType<UncontrolledProviderScope>()
+          ?.container.read(appPulseStateProvider) ?? false);
+
   /// 已有页面转场或状态动画的操作共用此入口。仅响应事件，不订阅全局更新。
   static void play(
     BuildContext context,
@@ -44,7 +49,7 @@ class GSYPulse extends StatefulWidget {
   final PulseCue? cue;
   final bool playOnMount;
 
-  /// 8.2.4：只为能确认加星或发送结果的控件预留绘制层，列表项不增加图层。
+  /// 只为需要强调结果的控件预留绘制层。
   final bool highlightResult;
   final Widget? child;
   final Widget Function(ValueChanged<PulseCue> play)? builder;
@@ -111,7 +116,11 @@ class GSYPulseState extends State<GSYPulse>
                   foregroundPainter:
                       animate &&
                           _animation!.isAnimating &&
-                          (_active == PulseCue.star || _active == PulseCue.send)
+                          (_active == PulseCue.star ||
+                              _active == PulseCue.send ||
+                              _active == PulseCue.download ||
+                              _active == PulseCue.allRead ||
+                              _active == PulseCue.newActivity)
                       ? _ConfirmationPainter(_active!, _animation!.value)
                       : null,
                   child: child,
@@ -142,10 +151,14 @@ class _ConfirmationPainter extends CustomPainter {
     final t = Curves.easeOut.transform(progress);
     final opacity = 1 - Curves.easeIn.transform(progress);
     final paint = Paint();
-    if (cue == PulseCue.star) {
+    if (cue == PulseCue.star || cue == PulseCue.newActivity) {
       // 星标在按钮左端。三个四角星从图标上缘向外散开。
-      final origin = Offset(size.width * .27, size.height * .4);
-      paint.color = const Color(0xffe99b09).withValues(alpha: opacity);
+      final activity = cue == PulseCue.newActivity;
+      final origin = activity
+          ? Offset(size.width - 30, 24)
+          : Offset(size.width * .27, size.height * .4);
+      paint.color = (activity ? const Color(0xff419dd7) : const Color(0xffe99b09))
+          .withValues(alpha: opacity);
       for (final (delta, radius) in const [
         (Offset(-12, -7), 3.5),
         (Offset(0, -11), 5.0),
@@ -168,7 +181,7 @@ class _ConfirmationPainter extends CustomPainter {
       return;
     }
 
-    // 回复和发布只在服务端确认后，于按钮右上角画出勾号。
+    // 服务端确认或文件落盘后才显示完成标记。
     if (size.shortestSide < 16) return;
     final center = Offset(size.width - 8, 8);
     final stroke = (progress * 2.4).clamp(0.0, 1.0);

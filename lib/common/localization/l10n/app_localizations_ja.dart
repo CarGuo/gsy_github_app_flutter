@@ -129,7 +129,16 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get home_pulse_prompt_body =>
-      '普段の操作は小さなアニメーションだけです。指を離して更新したときや、スターの追加や投稿の送信に成功したときだけ、控えめな効果音が鳴ります。ホームのサイドバーでいつでも変更できます。';
+      '閲覧中は音が鳴りません。手動更新、通知の一括既読、画像の保存、スターの追加、送信などの結果を控えめな音でお知らせします。操作に失敗したときも音が鳴ります。ホームのサイドバーでいつでも変更できます。';
+
+  @override
+  String get photo_download => '画像をダウンロード';
+
+  @override
+  String get photo_download_complete => '画像を保存しました';
+
+  @override
+  String get photo_download_failed => '画像を保存できませんでした。もう一度お試しください。';
 
   @override
   String get home_pulse_keep_off => 'オフのまま';

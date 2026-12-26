@@ -51,7 +51,8 @@ class MyPageState extends BasePersonState<MyPage> {
   _refreshNotify() {
     UserRepository.getNotifyRequest(false, false, 0).then((res) {
       Color newColor;
-      if (res != null && res.result && res.data.length > 0) {
+      final data = res.data;
+      if (res.result && data is List && data.isNotEmpty) {
         newColor = GSYColors.actionBlue;
       } else {
         newColor = GSYColors.subLightTextColor;

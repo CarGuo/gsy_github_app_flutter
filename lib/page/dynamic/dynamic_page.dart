@@ -7,6 +7,7 @@ import 'package:gsy_github_app_flutter/redux/gsy_state.dart';
 import 'package:gsy_github_app_flutter/common/utils/event_utils.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_event_group_item.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_event_item.dart';
+import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:gsy_github_app_flutter/widget/pull/gsy_pull_new_load_widget.dart';
 import 'package:redux/redux.dart';
 
@@ -36,6 +37,7 @@ class DynamicPageState extends State<DynamicPage>
   showRefreshLoading() {
     ///直接触发下拉
     Future.delayed(const Duration(milliseconds: 500), () {
+      if (!mounted || !scrollController.hasClients) return;
       scrollController
           .animateTo(-141,
               duration: const Duration(milliseconds: 600), curve: Curves.linear)
@@ -44,7 +46,6 @@ class DynamicPageState extends State<DynamicPage>
           _ignoring = false;
         });*/
       });
-      return true;
     });
   }
 
@@ -63,15 +64,20 @@ class DynamicPageState extends State<DynamicPage>
   }
 
   ///下拉刷新数据
-  Future<void> requestRefresh() async {
-    await dynamicBloc
-        .requestRefresh(_getStore().state.userInfo?.login)
-        .catchError((e) {
-      printLog(e);
-    });
-    setState(() {
-      _ignoring = false;
-    });
+  Future<PulseCue> requestRefresh() async {
+    try {
+      final result = await dynamicBloc.requestRefresh(_getStore().state.userInfo?.login);
+      return switch (result) {
+        FeedRefresh.newActivity => PulseCue.newActivity,
+        FeedRefresh.unchanged => PulseCue.refresh,
+        FeedRefresh.failed => PulseCue.failure,
+      };
+    } catch (error) {
+      printLog(error);
+      return PulseCue.failure;
+    } finally {
+      if (mounted && _ignoring) setState(() => _ignoring = false);
+    }
   }
 
   ///上拉更多请求数据
@@ -139,10 +145,15 @@ class DynamicPageState extends State<DynamicPage>
     super.didChangeDependencies();
   }
 
+  void cancelRefreshFeedback() =>
+      dynamicBloc.pullLoadWidgetControl.cancelRefreshFeedback();
+
   ///监听生命周期，主要判断页面 resumed 的时候触发刷新
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
+    if (state != AppLifecycleState.resumed) {
+      cancelRefreshFeedback();
+    } else {
       if (dynamicBloc.getDataLength() != 0) {
         showRefreshLoading();
       }
@@ -176,6 +187,7 @@ class DynamicPageState extends State<DynamicPage>
           refreshKey: refreshIndicatorKey,
           scrollController: scrollController,
           userIos: true,
+          onManualRefresh: requestRefresh,
         );
       },
     );

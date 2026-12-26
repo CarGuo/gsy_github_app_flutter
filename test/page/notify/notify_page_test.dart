@@ -1,11 +1,17 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:easy_refresh/easy_refresh.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gsy_github_app_flutter/common/config/config.dart';
 import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
+import 'package:gsy_github_app_flutter/common/net/api.dart';
+import 'package:gsy_github_app_flutter/common/net/code.dart';
+import 'package:gsy_github_app_flutter/common/net/result_data.dart';
 import 'package:gsy_github_app_flutter/common/repositories/data_result.dart';
+import 'package:gsy_github_app_flutter/common/repositories/user_repository.dart';
+import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
 import 'package:gsy_github_app_flutter/model/notification.dart' as model;
 import 'package:gsy_github_app_flutter/page/notify/notify_page.dart';
 import 'package:gsy_github_app_flutter/provider/app_state_provider.dart';
@@ -40,23 +46,53 @@ Future<void> _settle(WidgetTester tester) async {
 class _Requests(final List<FutureOr<DataResult>> responses) {
   final calls = <(bool, bool, int)>[];
 
-  Future<EasyRefresh> mount(WidgetTester tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: NotifyPage(
-          loadNotifications: (all, participating, page) async {
-            calls.add((all, participating, page));
-            return responses.removeAt(0);
-          },
-        ),
+  Future<EasyRefresh> mount(
+    WidgetTester tester, {
+    Future<MarkAllReadResult> Function()? markAllRead,
+    _Recorder? recorder,
+  }) async {
+    final app = MaterialApp(
+      locale: const Locale('en'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: NotifyPage(
+        markAllRead: markAllRead,
+        loadNotifications: (all, participating, page) async {
+          calls.add((all, participating, page));
+          return responses.removeAt(0);
+        },
       ),
+    );
+    await tester.pumpWidget(
+      recorder == null
+          ? app
+          : ProviderScope(
+              overrides: [appPulseStateProvider.overrideWith(() => recorder)],
+              child: app,
+            ),
     );
     await _settle(tester);
     expect(calls, [(false, false, 1)]);
     return tester.widget<EasyRefresh>(find.byType(EasyRefresh));
+  }
+}
+
+class _NotifyClient(final int status, {final Object? body})
+    extends Fake
+    implements HttpManager {
+  @override
+  Future<ResultData?> netFetch(
+    url,
+    params,
+    Map<String, dynamic>? header,
+    Options? option, {
+    noTip = false,
+  }) async {
+    if (option == null) return ResultData(body, true, status);
+    expect(option.method, 'PUT');
+    final accepted = option.validateStatus!(status);
+    // 与 ResponseInterceptors 一样，成功码统一为 200。
+    return ResultData(null, accepted, accepted ? Code.SUCCESS : status);
   }
 }
 
@@ -71,6 +107,195 @@ class _Recorder extends AppPulseState {
 }
 
 void main() {
+  test('未读复查只接受真实空数组，空响应体和错误类型不能确认全部已读', () async {
+    Future<DataResult> load(Object? body) =>
+        UserRepository.getNotifyRequest(
+          false,
+          false,
+          1,
+          client: _NotifyClient(200, body: body),
+        );
+    for (final body in [null, '', <String, dynamic>{}]) {
+      final result = await load(body);
+      expect(result.result, isFalse);
+      expect(result.data, isNull);
+    }
+    final empty = await load(<dynamic>[]);
+    expect(empty.result, isTrue);
+    expect(empty.data, isA<List<model.Notification>>());
+    expect(empty.data, isEmpty);
+  });
+
+  test('全部已读在响应码归一化前区分 205 完成、202 受理和失败', () async {
+    for (final (status, expected) in [
+      (205, MarkAllReadResult.confirmed),
+      (202, MarkAllReadResult.pending),
+      (403, MarkAllReadResult.failed),
+    ]) {
+      final result = await UserRepository.setAllNotificationAsReadRequest(
+        client: _NotifyClient(status),
+      );
+      expect(result, expected);
+    }
+  });
+
+  for (final success in [true, false]) {
+    testWidgets('全部已读${success ? "成功" : "失败"}时只回应一次，图标随结果运动并复位', (
+      tester,
+    ) async {
+      final recorder = _Recorder();
+      final pending = Completer<MarkAllReadResult>();
+      var submissions = 0;
+      final requests = _Requests([_page('unread', 1), DataResult(null, false)]);
+      await requests.mount(
+        tester,
+        recorder: recorder,
+        markAllRead: () {
+          submissions++;
+          return pending.future;
+        },
+      );
+      final inbox = find.byIcon(GSYICons.NOTIFY_ALL_READ);
+      final button = tester.widget<IconButton>(
+        find.ancestor(of: inbox, matching: find.byType(IconButton)),
+      );
+      bool resting() {
+        final pulse = find.ancestor(of: inbox, matching: find.byType(GSYPulse));
+        final transform = find.descendant(
+          of: pulse,
+          matching: find.byType(Transform),
+        );
+        return tester.widget<Transform>(transform.first).transform.isIdentity();
+      }
+
+      await tester.tap(inbox);
+      button.onPressed!();
+      await tester.pump();
+      expect(submissions, 1);
+      expect(recorder.cues, isEmpty);
+      expect(resting(), isTrue);
+      pending.complete(
+        success ? MarkAllReadResult.confirmed : MarkAllReadResult.failed,
+      );
+      await tester.pump();
+      await tester.pump();
+      final cue = success ? PulseCue.allRead : PulseCue.failure;
+      await tester.pump(cue.duration ~/ 6);
+      expect(resting(), isFalse);
+      await _settle(tester);
+      expect(resting(), isTrue);
+      // 成功后的列表重载故意失败，不能把同一次操作播成两声。
+      expect(requests.calls, hasLength(success ? 2 : 1));
+      expect(recorder.cues, [cue]);
+      expect(find.text('unread-0'), findsOneWidget);
+    });
+  }
+
+  testWidgets('已确认的未读在重载失败或旧数据回流时不重播，同一线程再更新可以反馈', (tester) async {
+    final recorder = _Recorder();
+    final updated = _page('thread', 1);
+    (updated.data as List<model.Notification>).single.updateAt = DateTime.utc(
+      2026,
+      12,
+      2,
+    );
+    final requests = _Requests([
+      _page('thread', 1),
+      DataResult(null, false),
+      _page('thread', 1),
+      updated,
+      _page('empty', 0),
+    ]);
+    await requests.mount(
+      tester,
+      recorder: recorder,
+      markAllRead: () async => MarkAllReadResult.confirmed,
+    );
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byIcon(GSYICons.NOTIFY_ALL_READ));
+      await _settle(tester);
+      expect(recorder.cues, [PulseCue.allRead, if (i == 3) PulseCue.allRead]);
+    }
+    expect(requests.calls, hasLength(5));
+  });
+
+  testWidgets('202 受理后等待未读列表确认清空，重载失败或仍有未读保持安静', (tester) async {
+    final recorder = _Recorder();
+    final pending = Completer<DataResult>();
+    final requests = _Requests([
+      _page('thread', 1),
+      DataResult(null, false),
+      _page('thread', 1),
+      pending.future,
+    ]);
+    await requests.mount(
+      tester,
+      recorder: recorder,
+      markAllRead: () async => MarkAllReadResult.pending,
+    );
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.byIcon(GSYICons.NOTIFY_ALL_READ));
+      await _settle(tester);
+      expect(recorder.cues, isEmpty);
+    }
+    expect(requests.calls, hasLength(4));
+    pending.complete(_page('empty', 0));
+    await _settle(tester);
+    expect(recorder.cues, [PulseCue.allRead]);
+  });
+
+  testWidgets('202 受理后切换分类，其他分类空列表与迟到的旧响应均不能触发成功', (tester) async {
+    final recorder = _Recorder();
+    final pending = Completer<DataResult>();
+    final requests = _Requests([
+      _page('thread', 1),
+      pending.future,
+      _page('part', 1),
+      _page('empty', 0),
+    ]);
+    await requests.mount(
+      tester,
+      recorder: recorder,
+      markAllRead: () async => MarkAllReadResult.pending,
+    );
+    await tester.tap(find.byIcon(GSYICons.NOTIFY_ALL_READ));
+    await _settle(tester);
+    expect(recorder.cues, isEmpty);
+    await tester.tap(find.text('Part'));
+    await _settle(tester);
+    expect(recorder.cues, [PulseCue.filter]);
+    pending.complete(_page('empty', 0));
+    await _settle(tester);
+    expect(find.text('part-0'), findsOneWidget);
+    await tester.tap(find.byIcon(GSYICons.NOTIFY_ALL_READ));
+    await _settle(tester);
+    expect(requests.calls.last, (false, true, 1));
+    expect(requests.calls, hasLength(4));
+    expect(recorder.cues, [PulseCue.filter]);
+  });
+
+  testWidgets('列表没有未读时标记成功保持安静', (tester) async {
+    final recorder = _Recorder();
+    final readPage = _page('read', 1);
+    (readPage.data as List<model.Notification>).single.unread = false;
+    final requests = _Requests([
+      readPage,
+      _page('empty', 0),
+      _page('empty', 0),
+    ]);
+    await requests.mount(
+      tester,
+      recorder: recorder,
+      markAllRead: () async => MarkAllReadResult.confirmed,
+    );
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.byIcon(GSYICons.NOTIFY_ALL_READ));
+      await _settle(tester);
+      expect(recorder.cues, isEmpty);
+    }
+    expect(requests.calls, hasLength(3));
+  });
+
   testWidgets('筛选真实变更只反馈一次，重选和分类切换时自动清理不会重播', (tester) async {
     final recorder = _Recorder();
     await tester.pumpWidget(

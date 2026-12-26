@@ -136,15 +136,30 @@
 
 ### 动态页下拉刷新与交互反馈
 
-在「动态」页向下拉，近处的星点向两侧掠过，视野逐渐靠近自转的地球。按住不动也能看到海岸线转入暗面、星光闪烁。拉到刷新位置时光晕变亮，松手刷新时地平线掠过一道光。开启反馈后，掠光会伴随一声轻柔的低音。短拖、越过阈值和自动刷新保持安静。
+在「动态」页向下拉，近处的星点向两侧掠过，视野逐渐靠近自转的地球。按住不动也能看到海岸线转入暗面、星光闪烁。拉到刷新位置时光晕变亮，松手刷新时地平线掠过一道光。短拖、越过阈值和自动刷新都不会发声。
 
 <a href="./docs/images/dynamic-earth.png"><img src="./docs/images/dynamic-earth.webp" width="420" alt="折叠屏真机录屏，地球自转时高光沿球缘移动，月球和星光在远处可见"/></a>
 
-首次进入首页时可以选择是否开启「音效与动效」。选择前保持静音，之后可在首页侧边栏的「震动反馈」下方调整。两项开关相互独立。切换标签、筛选、展开动态等操作只有局部动效。仅在松手刷新、成功加星、成功发送内容时播放提示音。版本更新弹窗的长说明可上下滑动，标题和按钮保持可见。
+首次进入首页时可以选择是否开启「音效与动效」。选择前保持静音，之后可在首页侧边栏的「震动反馈」下方调整。两个开关相互独立。
 
-<img src="./docs/images/pulse-zh.png" width="320" alt="首页侧边栏中相互独立的震动反馈和音效与动效开关"/>
+<img src="./docs/images/pulse-zh.png" width="320" alt="首页侧边栏中的震动反馈和音效与动效开关"/>
 
-开发者可以用 [Rive CLI 重建星空和球面贴图](./docs/03-runbooks/flare-rive-migration.md#重建下拉地球)，用 [Pulse Kit 编辑、试听和测试 25 组反馈](./tool/pulse/README.md)。普通构建直接使用已导出的资源。
+#### 8.2.5 新增的四组反馈
+
+点击下图可试听对应的短音。动图展示控件的动作，底部波形来自实际音频。
+
+| [有新动态](./static/audio/newActivity.wav?raw=true) | [全部已读](./static/audio/allRead.wav?raw=true) | [图片已保存](./static/audio/download.wav?raw=true) | [操作失败](./static/audio/failure.wav?raw=true) |
+| :---: | :---: | :---: | :---: |
+| <a href="./static/audio/newActivity.wav?raw=true"><img src="./docs/images/pulse-new-activity.webp" width="158" alt="首张卡片上抬，星点散开"/></a> | <a href="./static/audio/allRead.wav?raw=true"><img src="./docs/images/pulse-all-read.webp" width="158" alt="已读图标轻压，勾号亮起"/></a> | <a href="./static/audio/download.wav?raw=true"><img src="./docs/images/pulse-download.webp" width="158" alt="下载图标回弹，勾号亮起"/></a> | <a href="./static/audio/failure.wav?raw=true"><img src="./docs/images/pulse-failure.webp" width="158" alt="操作控件左右轻摇"/></a> |
+
+- **手动刷新**只在结果返回时响一次。有新动态时，首张卡片轻抬并闪出星点，省去普通刷新音。没有新动态时听到一声低音。刷新期间切走页面，回来时不会补播。
+- **全部已读**在列表有未读且确认处理完成后才提示。单条标为已读时保持安静。
+- **下载图片**时，在图片预览页点下载，用系统保存框选择位置。写入成功后图标回弹并响起水滴声，取消保存不发声。单张图片上限为 20 MiB。
+- **操作失败**时，手动刷新、加星或取消加星、发布、回复、处理通知和保存图片的相关控件会轻摇。连续失败时，提示音一秒内最多响一次。
+
+加星、发布或回复成功仍有确认音。切换标签、筛选和展开动态只有局部动效。版本更新弹窗的长说明可上下滑动，标题和按钮保持可见。
+
+开发者可以用 [Rive CLI 重建星空和球面贴图](./docs/03-runbooks/flare-rive-migration.md#重建下拉地球)，用 [Pulse Kit 编辑、试听和测试 29 组反馈](./tool/pulse/README.md)，其中 7 组带音效。普通构建直接使用已导出的资源。
 
 ### 折叠屏上的详情页
 

@@ -490,6 +490,7 @@ class _IssueDetailPageState extends State<IssueDetailPage>
   void _replyIssue(ValueChanged<PulseCue> feedback) {
     //回复 Info
     String? content = "";
+    final submit = GlobalKey<GSYPulseState>();
     CommonUtils.showEditDialog(
       context,
       context.l10n.issue_reply_issue,
@@ -507,13 +508,16 @@ class _IssueDetailPageState extends State<IssueDetailPage>
           () => IssueRepository.addIssueCommentRequest(
               widget.userName, widget.reposName, widget.issueNum, content),
         );
-        if (result != null && result.result) {
-          if (!mounted) return;
-          showRefreshLoading();
-          Navigator.pop(context);
-          feedback(PulseCue.send);
+        if (!mounted) return;
+        if (result == null || !result.result) {
+          submit.currentState?.play(PulseCue.failure);
+          return;
         }
+        showRefreshLoading();
+        Navigator.pop(context);
+        feedback(PulseCue.send);
       },
+      submitPulseKey: submit,
       needTitle: false,
       hintText: context.l10n.issue_edit_issue_content_tip,
     );

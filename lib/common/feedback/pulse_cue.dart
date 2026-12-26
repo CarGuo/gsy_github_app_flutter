@@ -47,7 +47,11 @@ enum PulseCue {
   unstar(Duration(milliseconds: 240), .bounce, 11, .linear),
   send(Duration(milliseconds: 295), .jump, 8, .out, hasAudio: true),
   read(Duration(milliseconds: 200), .crush, 16, .smooth),
-  detail(Duration(milliseconds: 245), .drag, 4, .smooth);
+  detail(Duration(milliseconds: 245), .drag, 4, .smooth),
+  allRead(Duration(milliseconds: 320), .crush, 20, .smooth, hasAudio: true),
+  download(Duration(milliseconds: 360), .bounce, 16, .smooth, hasAudio: true),
+  failure(Duration(milliseconds: 260), .drag, 5, .linear, hasAudio: true),
+  newActivity(Duration(milliseconds: 435), .jump, 6, .smooth, hasAudio: true);
 
   new(
     this.duration,

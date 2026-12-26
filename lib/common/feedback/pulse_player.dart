@@ -36,6 +36,7 @@ class PulsePlayer {
   Future<void>? _interrupt;
   AudioPlayer? _active;
   Timer? _idle;
+  Timer? _failureWindow;
   int _generation = 0;
   bool _disposed = false;
 
@@ -43,6 +44,7 @@ class PulsePlayer {
     // 8.2.4：动效不能抢占正在加载或播放的提示音，也不能延长缓存寿命。
     if (!cue.hasAudio ||
         _disposed ||
+        (cue == PulseCue.failure && _failureWindow != null) ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return Future.value();
     }
@@ -54,8 +56,17 @@ class PulsePlayer {
         await _stopActive();
         if (request != _generation) return;
 
-        var player = _players[cue];
-        if (player == null) {
+        // 8.2.5：音色增加后仍只保留三个最近用过的原生播放器。
+        // 播放串行化，淘汰前已经停止旧声音。
+        var player = _players.remove(cue);
+        if (player != null) {
+          _players[cue] = player;
+        } else {
+          if (_players.length >= 3) {
+            final oldest = _players.remove(_players.keys.first)!;
+            await oldest.dispose();
+            if (request != _generation) return;
+          }
           player = _players[cue] = _create()
             ..audioCache = _cache
             // Android SoundPool 不提供进度或完成回调，避免空转的逐帧查询。
@@ -69,6 +80,13 @@ class PulsePlayer {
         _active = player;
         await player.resume();
         if (request == _generation) {
+          // 连续重试只重复按钮动效，短时间内不反复打断用户。
+          if (cue == PulseCue.failure) {
+            _failureWindow = Timer(
+              const Duration(seconds: 1),
+              () => _failureWindow = null,
+            );
+          }
           // 前台连续操作复用已解码短音。关闭开关和离开前台仍会立即停止。
           _idle = Timer(const Duration(minutes: 1), stop);
         }
@@ -104,6 +122,8 @@ class PulsePlayer {
   void stop() {
     _generation++;
     _idle?.cancel();
+    _failureWindow?.cancel();
+    _failureWindow = null;
     // 同步提交 stop，使尚未完成的 resume 也能感知取消。
     if (_active != null) {
       _interrupt = _stopActive().catchError((Object error, StackTrace stack) {

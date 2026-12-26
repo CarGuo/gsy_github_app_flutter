@@ -26,6 +26,10 @@ class GSYPullLoadWidget extends StatefulWidget {
   ///下拉刷新回调
   final RefreshCallback? onRefresh;
 
+  /// 8.2.5：动态页的手动刷新等待网络结果。提供此回调时只调用一次，
+  /// 不再同时触发 onRefresh 或星球的松手音效。
+  final Future<PulseCue> Function()? onManualRefresh;
+
   ///控制器，比如数据和一些配置
   final GSYPullLoadWidgetControl control;
 
@@ -40,6 +44,7 @@ class GSYPullLoadWidget extends StatefulWidget {
       this.control, this.itemBuilder, this.onRefresh, this.onLoadMore,
       {super.key,
       this.refreshKey,
+      this.onManualRefresh,
       this.scrollController,
       this.userIos = false});
 
@@ -60,7 +65,11 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
 
   // 8.2.3：animateTo(-141) 可能直接接管短拖的回弹。只有手指越线才标记，
   // 松手后的回弹仍需保留这次手动刷新，直到下一轮滚动开始。
-  bool _userPull = false;
+  // 8.2.5：记录越线时的页面状态。回弹期间可能已经切走，
+  // 到刷新回调才取状态会把已隐藏页面的反馈当成一次新操作。
+  int? _pullGeneration;
+  bool get _userPull => _pullGeneration != null;
+  late final _firstRow = GlobalKey<GSYPulseState>();
   bool isRefreshing = false;
 
   bool isLoadMoring = false;
@@ -148,6 +157,7 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
 
   void _endControlBinding() {
     _controlGeneration++;
+    _pullGeneration = null;
     for (final entry in _loadWaiters.entries) {
       entry.key.cancel();
       entry.value.complete(false);
@@ -225,6 +235,9 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
     final control = _control;
     final generation = _controlGeneration;
     final callback = refresh ? widget.onRefresh : widget.onLoadMore;
+    final manual = refresh && _userPull ? widget.onManualRefresh : null;
+    final feedbackGeneration = _pullGeneration;
+    final feedback = manual != null && GSYPulse.enabled(context);
     if (refresh) {
       isRefreshing = true;
     } else {
@@ -239,7 +252,21 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
       if (!mounted || generation != _controlGeneration) return;
       control.isLoading = true;
       ownsLoad = true;
-      await callback?.call();
+      if (manual == null) {
+        await callback?.call();
+      } else {
+        final cue = await manual();
+        if (!feedback ||
+            feedbackGeneration != control._feedbackGeneration ||
+            !mounted ||
+            generation != _controlGeneration ||
+            !TickerMode.getValuesNotifier(context).value.enabled ||
+            ModalRoute.isCurrentOf(context) == false) {
+          return;
+        }
+        GSYPulse.play(context, cue,
+            target: cue == PulseCue.refresh ? null : _firstRow.currentState);
+      }
     } finally {
       // 2026-10-24 / FPR-105: a request belongs to the control captured before
       // awaiting. A late completion must never unlock its replacement control.
@@ -269,12 +296,12 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
             onNotification: (ScrollNotification notification) {
               if (notification.depth == 0) {
                 if (notification is ScrollStartNotification) {
-                  _userPull = false;
+                  _pullGeneration = null;
                 } else if (notification is ScrollUpdateNotification &&
                     notification.dragDetails != null) {
                   final metrics = notification.metrics;
                   if (metrics.minScrollExtent - metrics.pixels >= iosRefreshHeight) {
-                    _userPull = true;
+                    _pullGeneration ??= _control._feedbackGeneration;
                   }
                 }
               }
@@ -303,7 +330,15 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
                   sliver: SliverList(
                     delegate: SliverChildBuilderDelegate(
                       (BuildContext context, int index) {
-                        return _getItem(index);
+                        final item = _getItem(index);
+                        if (index != 0 || widget.onManualRefresh == null) {
+                          return item;
+                        }
+                        return GSYPulse(
+                          key: _firstRow,
+                          highlightResult: true,
+                          child: item,
+                        );
                       },
                       childCount: _getListCount(),
                     ),
@@ -416,7 +451,8 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
           child: GSYRivePullAnimation(
             feedback: switch (_userPull ? refreshState : null) {
               IOS.RefreshIndicatorMode.armed => PulseCue.armed,
-              IOS.RefreshIndicatorMode.refresh => PulseCue.refresh,
+              IOS.RefreshIndicatorMode.refresh
+                  when widget.onManualRefresh == null => PulseCue.refresh,
               _ => null,
             },
             pulledExtent: pulledExtent,
@@ -432,6 +468,10 @@ class _GSYPullLoadWidgetState extends State<GSYPullLoadWidget> {
 }
 
 class GSYPullLoadWidgetControl extends ChangeNotifier {
+  // 8.2.5：保活的动态页切到其他标签后仍可接收数据，过期反馈不能补播。
+  int _feedbackGeneration = 0;
+  void cancelRefreshFeedback() => _feedbackGeneration++;
+
   ///数据，对齐增减，不能替换
   final List _dataList = [];
 

@@ -336,8 +336,26 @@ abstract class AppLocalizations {
   /// No description provided for @home_pulse_prompt_body.
   ///
   /// In en, this message translates to:
-  /// **'Everyday controls animate quietly. You’ll only hear a soft sound when you release to refresh, star a repository successfully, or send a post or reply. You can change this in the home sidebar.'**
+  /// **'Browsing stays quiet. Hear soft cues for manual refreshes, marking all notifications as read, saving images, starring, sending, and failed actions. Change this anytime in the home sidebar.'**
   String get home_pulse_prompt_body;
+
+  /// No description provided for @photo_download.
+  ///
+  /// In en, this message translates to:
+  /// **'Download image'**
+  String get photo_download;
+
+  /// No description provided for @photo_download_complete.
+  ///
+  /// In en, this message translates to:
+  /// **'Image saved'**
+  String get photo_download_complete;
+
+  /// No description provided for @photo_download_failed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t save the image. Try again.'**
+  String get photo_download_failed;
 
   /// No description provided for @home_pulse_keep_off.
   ///

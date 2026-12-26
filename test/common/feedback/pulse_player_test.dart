@@ -75,10 +75,16 @@ void main() {
     () => binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
   );
 
-  const audible = [PulseCue.refresh, PulseCue.star, PulseCue.send];
+  const outcomes = [
+    PulseCue.allRead,
+    PulseCue.download,
+    PulseCue.failure,
+    PulseCue.newActivity,
+  ];
+  const audible = [PulseCue.refresh, PulseCue.star, PulseCue.send, ...outcomes];
   final silent = PulseCue.values.where((cue) => !cue.hasAudio);
 
-  test('only refresh, star and send ship non-silent mono audio', () async {
+  test('only seven intentional outcomes ship non-silent mono audio', () async {
     expect(
       PulseCue.values.where((cue) => cue.hasAudio),
       unorderedEquals(audible),
@@ -99,10 +105,26 @@ void main() {
     }
   });
 
+  test('新增短音保留足够余量，不超过 −30 dBFS 峰值和 −43 dBFS 均方根', () async {
+    for (final cue in outcomes) {
+      final data = await rootBundle.load('static/audio/${cue.name}.wav');
+      final samples = Int16List.sublistView(data, 44);
+      var peak = 0;
+      var energy = 0;
+      for (final sample in samples) {
+        if (sample.abs() > peak) peak = sample.abs();
+        energy += sample * sample;
+      }
+      expect(peak, inInclusiveRange(1, 1036), reason: cue.name);
+      expect(energy / samples.length, lessThan(53815), reason: cue.name);
+      expect(samples.length, lessThanOrEqualTo(24000 * .45), reason: cue.name);
+    }
+  });
+
   test(
     'all scenes including silent controls have bounded motion that resets',
     () {
-      expect(PulseCue.values, hasLength(25));
+      expect(PulseCue.values, hasLength(29));
       for (final cue in PulseCue.values) {
         expect(cue.sample(0), const PulseFrame(), reason: cue.name);
         expect(cue.sample(1), const PulseFrame(), reason: cue.name);
@@ -154,18 +176,50 @@ void main() {
       await player.play(cue);
     }
     expect(sounds, isEmpty);
-    for (final cue in audible) {
+    for (final cue in audible.take(3)) {
       await player.play(cue);
       expect(sounds.last.asset, '${cue.name}.wav');
       expect(sounds.where((sound) => sound.playing).single, sounds.last);
     }
     await player.play(audible.first);
-    expect(sounds, hasLength(audible.length));
+    expect(sounds, hasLength(3));
     expect(sounds.first.starts, 2);
     expect(sounds.where((sound) => sound.playing).single, sounds.first);
+    for (final cue in outcomes) {
+      await player.play(cue);
+      expect(sounds.last.asset, '${cue.name}.wav');
+      expect(sounds.where((sound) => sound.playing).single, sounds.last);
+      expect(sounds.where((sound) => !sound.disposed), hasLength(3));
+      if (cue == PulseCue.allRead) {
+        expect(sounds.first.disposed, isFalse);
+        expect(sounds[1].disposed, isTrue);
+      }
+    }
+    expect(sounds, hasLength(audible.length));
     player.dispose();
     await tester.pump();
     expect(sounds.every((sound) => sound.disposed), isTrue);
+  });
+
+  testWidgets('连续失败一秒内只响一次，不影响成功确认', (tester) async {
+    final sounds = <_Player>[];
+    final player = PulsePlayer(create: () {
+      sounds.add(_Player());
+      return sounds.last;
+    });
+    await player.play(PulseCue.failure);
+    await tester.pump(const Duration(milliseconds: 100));
+    await player.play(PulseCue.failure);
+    expect(sounds.single.starts, 1);
+    await player.play(PulseCue.download);
+    await player.play(PulseCue.failure);
+    expect(sounds.last.playing, isTrue);
+    expect(sounds.first.starts, 1);
+    await tester.pump(const Duration(milliseconds: 900));
+    await player.play(PulseCue.failure);
+    expect(sounds.first.starts, 2);
+    player.dispose();
+    await tester.pump();
   });
 
   testWidgets(

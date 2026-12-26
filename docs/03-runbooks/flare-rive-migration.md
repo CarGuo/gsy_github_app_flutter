@@ -41,7 +41,7 @@ rive build/orbit --advance=3.6s --screenshot=build/orbit/preview.png
 rive build/orbit --bench=360
 ```
 
-脚本核对原始画板指纹，用 Rive CLI 将去掉圆形裁剪的原始大陆矢量导出为黑白海岸线贴图，再生成并检查 `build/orbit/`，更新 `static/file/loading_world_now.riv`。CLI 预览可检查原画、月球和光层。球面投影和手势景深需在 Flutter 中验证。改动 `Orbit depth` 的缩放或中心位置时要同步修改 `GSYRivePullPainter.paint` 的投影参数，避免光圈偏离球面。原版和新版的光照不同，历史像素对比仅适用于 2026-09 的原始转换。越线时只增强光晕，松手刷新时的轻声和掠光时长由 [Pulse Kit 项目](../../tool/pulse/README.md) 生成，自动刷新不触发提示音。
+脚本核对原始画板指纹，用 Rive CLI 将去掉圆形裁剪的原始大陆矢量导出为黑白海岸线贴图，再生成并检查 `build/orbit/`，更新 `static/file/loading_world_now.riv`。CLI 预览可检查原画、月球和光层。球面投影和手势景深需在 Flutter 中验证。改动 `Orbit depth` 的缩放或中心位置时要同步修改 `GSYRivePullPainter.paint` 的投影参数，避免光圈偏离球面。原版和新版的光照不同，历史像素对比仅适用于 2026-09 的原始转换。越线时只增强光晕。松手时显示掠光，时长由 [Pulse Kit 项目](../../tool/pulse/README.md) 的 `refresh` 动效决定。动态页等网络结果返回后，只播放普通刷新、新动态或失败中的一种提示音。自动刷新保持静音。
 
 ## GSY 运行时冒烟
 

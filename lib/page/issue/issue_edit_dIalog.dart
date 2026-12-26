@@ -17,6 +17,9 @@ class IssueEditDialog extends StatefulWidget {
 
   final VoidCallback onPressed;
 
+  // 8.2.5：提交失败保留草稿，在仍可见的确认按钮响应，避免动效被弹窗遮住。
+  final GlobalKey<GSYPulseState>? submitPulseKey;
+
   /// Optional caller-owned controllers. The caller must keep them alive until
   /// the dialog subtree is unmounted; this form never disposes supplied ones.
   /// Omit them for form-owned editing state.
@@ -33,6 +36,7 @@ class IssueEditDialog extends StatefulWidget {
     this.onContentChanged,
     this.onPressed, {
     super.key,
+    this.submitPulseKey,
     this.titleController,
     this.valueController,
     this.needTitle = true,
@@ -255,9 +259,13 @@ class _IssueEditDialogState extends State<IssueEditDialog> {
                                   minHeight: 0.0,
                                 ),
                                 onPressed: widget.onPressed,
-                                child: Text(
-                                  context.l10n.app_ok,
-                                  style: GSYConstant.normalTextBold,
+                                child: GSYPulse(
+                                  key: widget.submitPulseKey,
+                                  highlightResult: true,
+                                  child: Text(
+                                    context.l10n.app_ok,
+                                    style: GSYConstant.normalTextBold,
+                                  ),
                                 ),
                               ),
                             ),

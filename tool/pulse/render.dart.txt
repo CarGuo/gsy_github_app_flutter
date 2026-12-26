@@ -42,7 +42,7 @@ void main(List<String> args) {
   final cues = <String>[];
   for (final J node in nodes) {
     final id = node['id'] as String;
-    if (!RegExp(r'^[a-z]+$').hasMatch(id) || !ids.add(id)) {
+    if (!RegExp(r'^[a-z][a-zA-Z]*$').hasMatch(id) || !ids.add(id)) {
       throw FormatException('Invalid or duplicate scene id: $id');
     }
     final patch = Patch(node['patch'], catalog, bank);

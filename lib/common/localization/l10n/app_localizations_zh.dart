@@ -129,7 +129,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get home_pulse_prompt_body =>
-      '日常操作只有轻微动效。松手刷新、加星成功或发送成功时，才会听到轻柔的提示音。你可以随时在首页侧边栏调整。';
+      '日常浏览只有轻微动效。手动刷新、全部已读、保存图片、加星和发送等操作会有轻声提示，失败时也会提醒。可随时在首页侧边栏调整。';
+
+  @override
+  String get photo_download => '下载图片';
+
+  @override
+  String get photo_download_complete => '图片已保存';
+
+  @override
+  String get photo_download_failed => '图片保存失败，请重试';
 
   @override
   String get home_pulse_keep_off => '保持关闭';

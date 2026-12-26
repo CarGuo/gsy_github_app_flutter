@@ -190,6 +190,34 @@
           "action": "tap",
           "hits": 1,
           "audible": false
+        },
+        {
+          "node": "allRead",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "download",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "failure",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
+        },
+        {
+          "node": "newActivity",
+          "page": "controls",
+          "action": "tap",
+          "hits": 1,
+          "audible": true
         }
       ]
     }

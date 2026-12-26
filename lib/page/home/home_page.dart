@@ -134,6 +134,9 @@ class _HomePageState extends State<HomePage> {
           MyPage(key: myKey),
         ],
         railDestinations: railDestinations,
+        onPageChanged: (index) {
+          if (index != 0) dynamicKey.currentState?.cancelRefreshFeedback();
+        },
         onDoublePress: (index) {
           switch (index) {
             case 0:

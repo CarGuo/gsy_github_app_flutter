@@ -25,10 +25,11 @@ import 'package:signals/signals_flutter.dart';
 /// Date: 2018-07-24
 
 class NotifyPage extends StatefulWidget {
-  const new({super.key, this.loadNotifications});
+  const new({super.key, this.loadNotifications, this.markAllRead});
 
   final Future<DataResult> Function(bool all, bool participating, int page)?
       loadNotifications;
+  final Future<MarkAllReadResult> Function()? markAllRead;
 
   @override
   _NotifyPageState createState() => _NotifyPageState();
@@ -45,6 +46,8 @@ class _NotifyPageState extends State<NotifyPage>
   // 8.2.4：已读和归档会移除通知行，成功反馈挂在持续可见的收件箱操作图标上。
   final _inboxPulse = GlobalKey<GSYPulseState>();
   final _repoPulse = GlobalKey<GSYPulseState>();
+  bool _markingAll = false;
+  Set<(String?, DateTime?)> _confirmedUnread = {};
 
   Completer<IndicatorResult>? _activeRequest;
 
@@ -172,7 +175,7 @@ class _NotifyPageState extends State<NotifyPage>
         label: context.l10n.notify_readed,
         backgroundColor: Colors.redAccent,
         icon: Icons.done,
-        onPressed: () => _markAsRead(notification),
+        onPressed: () => _markAsRead(notification, play),
       ));
     }
     actions.add(_buildSlideAction(
@@ -191,7 +194,7 @@ class _NotifyPageState extends State<NotifyPage>
       label: context.l10n.notify_archive,
       backgroundColor: Colors.deepOrange,
       icon: Icons.archive,
-      onPressed: () => _archiveThread(notification),
+      onPressed: () => _archiveThread(notification, play),
     ));
 
     return Slidable(
@@ -205,9 +208,9 @@ class _NotifyPageState extends State<NotifyPage>
         dismissible: DismissiblePane(
           onDismissed: () {
             if (isUnread) {
-              _markAsRead(notification);
+              _markAsRead(notification, play);
             } else {
-              _archiveThread(notification);
+              _archiveThread(notification, play);
             }
           },
         ),
@@ -437,8 +440,54 @@ class _NotifyPageState extends State<NotifyPage>
     );
   }
 
+  // 8.2.5：重载慢或失败时旧行仍在，用线程和更新时间识别已确认的那批未读。
+  Future<void> _markAllAsRead() async {
+    if (_markingAll) return;
+    _markingAll = true;
+    try {
+      final unread = {
+        for (final item in notifySignal)
+          if (item.unread == true) (item.id, item.updateAt),
+      };
+      final result = await CommonUtils.runWithLoading<MarkAllReadResult>(
+        context,
+        widget.markAllRead ?? UserRepository.setAllNotificationAsReadRequest,
+      );
+      if (!mounted) return;
+      if (result == null || result == MarkAllReadResult.failed) {
+        _inboxPulse.currentState?.play(PulseCue.failure);
+        return;
+      }
+      if (result == MarkAllReadResult.pending) {
+        // 只有未读首页返回空列表才可确认全部已读。其他分类仍按原逻辑重载。
+        if (notifyIndexSignal.value != 0) {
+          _forceRefresh();
+          return;
+        }
+        final refreshed = await requestRefresh();
+        if (!mounted ||
+            refreshed != IndicatorResult.success ||
+            notifyIndexSignal.value != 0 ||
+            notifySignal.isNotEmpty) {
+          return;
+        }
+      } else {
+        _forceRefresh();
+      }
+      if (unread.any((key) => !_confirmedUnread.contains(key))) {
+        _confirmedUnread = unread;
+        _inboxPulse.currentState?.play(PulseCue.allRead);
+      }
+    } finally {
+      _markingAll = false;
+    }
+  }
+
   /// 标记已读：成功再从列表移除；失败保留 item + toast 提示，避免服务端与 UI 不一致。
-  Future<void> _markAsRead(Model.Notification notification) async {
+  Future<void> _markAsRead(
+    Model.Notification notification,
+    ValueChanged<PulseCue> play,
+  ) async {
     final res = await UserRepository.setNotificationAsReadRequest(
         notification.id.toString());
     if (!mounted) return;
@@ -448,13 +497,17 @@ class _NotifyPageState extends State<NotifyPage>
         _inboxPulse.currentState?.play(PulseCue.read);
       }
     } else {
+      play(PulseCue.failure);
       showToast(context.l10n.notify_read_failed);
     }
   }
 
   /// 归档：对应官方 App "Done"；DELETE /notifications/threads/{id}
   /// 成功后从当前列表移除（所有 tab 都从当前视图消失）。
-  Future<void> _archiveThread(Model.Notification notification) async {
+  Future<void> _archiveThread(
+    Model.Notification notification,
+    ValueChanged<PulseCue> play,
+  ) async {
     final res = await UserRepository.archiveNotificationThreadRequest(
         notification.id.toString());
     if (!mounted) return;
@@ -464,6 +517,7 @@ class _NotifyPageState extends State<NotifyPage>
       }
       showToast(context.l10n.notify_archive_success);
     } else {
+      play(PulseCue.failure);
       showToast(context.l10n.notify_archive_failed);
     }
   }
@@ -480,6 +534,7 @@ class _NotifyPageState extends State<NotifyPage>
       play(PulseCue.toggle);
       showToast(context.l10n.notify_subscribe_success);
     } else {
+      play(PulseCue.failure);
       showToast(context.l10n.notify_subscribe_failed);
     }
   }
@@ -495,6 +550,7 @@ class _NotifyPageState extends State<NotifyPage>
       play(PulseCue.toggle);
       showToast(context.l10n.notify_unsubscribe_success);
     } else {
+      play(PulseCue.failure);
       showToast(context.l10n.notify_subscribe_failed);
     }
   }
@@ -656,17 +712,10 @@ class _NotifyPageState extends State<NotifyPage>
           rightWidget: IconButton(
             icon: GSYPulse(
               key: _inboxPulse,
+              highlightResult: true,
               child: const Icon(GSYICons.NOTIFY_ALL_READ, size: 19),
             ),
-            onPressed: () async {
-              final res = await CommonUtils.runWithLoading(
-                context,
-                () => UserRepository.setAllNotificationAsReadRequest(),
-              );
-              if (!mounted || res == null || !res.result) return;
-              _inboxPulse.currentState?.play(PulseCue.read);
-              _forceRefresh();
-            },
+            onPressed: _markAllAsRead,
           ),
         ),
         bottom: GSYSelectItemWidget(

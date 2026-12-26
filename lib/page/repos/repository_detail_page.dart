@@ -193,6 +193,7 @@ class _RepositoryDetailPageState extends State<RepositoryDetailPage>
   _createIssue(ReposDetailProvider provider, ValueChanged<PulseCue> play) {
     String title = "";
     String content = "";
+    final submit = GlobalKey<GSYPulseState>();
     CommonUtils.showEditDialog(context, context.l10n.issue_edit_issue,
         (titleValue) {
       title = titleValue;
@@ -212,16 +213,19 @@ class _RepositoryDetailPageState extends State<RepositoryDetailPage>
         () => provider
             .createIssueRequest({"title": title, "body": content}),
       );
-      if (result != null && result.result) {
-        if (!mounted) return;
-        if (issueListKey.currentState != null &&
-            issueListKey.currentState!.mounted) {
-          issueListKey.currentState!.showRefreshLoading();
-        }
-        Navigator.pop(context);
-        play(PulseCue.send);
+      if (!mounted) return;
+      if (result == null || !result.result) {
+        submit.currentState?.play(PulseCue.failure);
+        return;
       }
+      if (issueListKey.currentState != null &&
+          issueListKey.currentState!.mounted) {
+        issueListKey.currentState!.showRefreshLoading();
+      }
+      Navigator.pop(context);
+      play(PulseCue.send);
     },
+        submitPulseKey: submit,
         needTitle: true,
         titleController: TextEditingController(),
         valueController: TextEditingController());

@@ -130,15 +130,30 @@
 
 ### Pull to refresh and interaction feedback
 
-Pull down on the Feed tab to travel through a field of stars toward a rotating Earth. Hold still and watch the coastlines slip into shadow. The rim brightens at the refresh threshold. Release to see light sweep across the horizon, accompanied by a soft pulse if feedback is enabled. Short pulls and automatic refreshes stay silent.
+Pull down on the Feed tab to travel through a field of stars toward a rotating Earth. Hold still and watch the coastlines slip into shadow. The rim brightens at the refresh threshold. Release to see light sweep across the horizon. Short pulls, crossing the threshold and automatic refreshes stay silent.
 
 <a href="./docs/images/dynamic-earth.png"><img src="./docs/images/dynamic-earth.webp" width="420" alt="Phone recording of the rotating Earth, a moving rim of light, the Moon and twinkling stars"/></a>
 
-On your first visit to the home screen, choose whether to enable **Sound and motion**. The app stays silent until you opt in. Change your preference anytime in the sidebar, just below the independent **Vibration** switch. Tabs, filters and activity groups animate silently. Only releasing to refresh, successfully starring a repository, and successfully sending a post or reply play a sound. Long release notes scroll while the title and buttons stay visible.
+On your first visit to the home screen, choose whether to enable **Sound and motion**. The app stays silent until you opt in. You can change this setting in the sidebar, just below the independent **Vibration** switch.
 
 <img src="./docs/images/pulse-en.png" width="320" alt="Separate Vibration and Sound and motion switches in the home sidebar"/>
 
-Use [Rive CLI](./docs/03-runbooks/flare-rive-migration.md#重建下拉地球) to rebuild the sky and globe texture and [Pulse Kit](./tool/pulse/README.md) to edit, audition and test all 25 feedback scenes. Normal builds use the exported assets.
+#### Four new feedback cues in 8.2.5
+
+Select a preview to hear the sound. Each animation shows the control in motion above the waveform of its sound.
+
+| [New activity](./static/audio/newActivity.wav?raw=true) | [All read](./static/audio/allRead.wav?raw=true) | [Image saved](./static/audio/download.wav?raw=true) | [Action failed](./static/audio/failure.wav?raw=true) |
+| :---: | :---: | :---: | :---: |
+| <a href="./static/audio/newActivity.wav?raw=true"><img src="./docs/images/pulse-new-activity.webp" width="158" alt="The first card lifts and sparkles"/></a> | <a href="./static/audio/allRead.wav?raw=true"><img src="./docs/images/pulse-all-read.webp" width="158" alt="The icon dips and a check mark appears"/></a> | <a href="./static/audio/download.wav?raw=true"><img src="./docs/images/pulse-download.webp" width="158" alt="The download icon bounces and a check mark appears"/></a> | <a href="./static/audio/failure.wav?raw=true"><img src="./docs/images/pulse-failure.webp" width="158" alt="The control shakes gently"/></a> |
+
+- **Manual refresh** plays at most one sound when the result arrives. New activity lifts the first card and adds a sparkle and a soft chime. An unchanged feed gets a low pulse. Leave the tab during a refresh and the result stays silent, even when you return.
+- **Mark all as read** plays a confirmation only after unread notifications have been marked as read. Marking a single item stays silent.
+- **Save an image** by tapping Download in the preview and choosing a location in the system dialog. Once the file is saved, the icon bounces with a soft droplet sound. Canceling stays silent. The limit is 20 MiB per image.
+- **Failed actions** gently shake the control when refreshing, starring or unstarring, posting, replying, updating notifications or saving an image fails. Repeated failures play at most one sound per second.
+
+Starring, posting and replying still play a soft confirmation on success. Tabs, filters and activity groups animate silently. Long release notes scroll while the title and buttons stay visible.
+
+Use [Rive CLI](./docs/03-runbooks/flare-rive-migration.md#重建下拉地球) to rebuild the sky and globe texture and [Pulse Kit](./tool/pulse/README.md) to edit, audition and test all 29 interactions. Seven include sound. Normal builds use the exported assets.
 
 ### Details on foldables
 

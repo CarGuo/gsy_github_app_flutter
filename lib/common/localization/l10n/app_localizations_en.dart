@@ -136,7 +136,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get home_pulse_prompt_body =>
-      'Everyday controls animate quietly. You’ll only hear a soft sound when you release to refresh, star a repository successfully, or send a post or reply. You can change this in the home sidebar.';
+      'Browsing stays quiet. Hear soft cues for manual refreshes, marking all notifications as read, saving images, starring, sending, and failed actions. Change this anytime in the home sidebar.';
+
+  @override
+  String get photo_download => 'Download image';
+
+  @override
+  String get photo_download_complete => 'Image saved';
+
+  @override
+  String get photo_download_failed => 'Couldn’t save the image. Try again.';
 
   @override
   String get home_pulse_keep_off => 'Keep off';

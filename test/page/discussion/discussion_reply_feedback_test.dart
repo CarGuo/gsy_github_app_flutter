@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:graphql/client.dart' show QueryResult;
+import 'package:graphql/client.dart' show OperationException, QueryResult;
 import 'package:gsy_github_app_flutter/common/localization/l10n/app_localizations.dart';
 import 'package:gsy_github_app_flutter/page/discussion/discussion_detail_page.dart';
 import 'package:gsy_github_app_flutter/provider/app_state_provider.dart';
@@ -10,11 +10,13 @@ import 'package:gsy_github_app_flutter/widget/gsy_pulse.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _Response extends Fake implements QueryResult {
-  new(this.data);
+  new(this.data, {this.exception});
   @override
   final Map<String, dynamic> data;
   @override
-  bool get hasException => false;
+  final OperationException? exception;
+  @override
+  bool get hasException => exception != null;
 }
 
 class _Recorder extends AppPulseState {
@@ -28,7 +30,13 @@ class _Recorder extends AppPulseState {
 }
 
 void main() {
-  testWidgets('讨论还有下一页时，回复成功后重拉保留确认勾并禁用重复提交', (tester) async {
+  late _Recorder recorder;
+  late _Response discussion;
+  late Completer<QueryResult> reload, result;
+  late List<String> requests;
+  late int reads;
+
+  Future<void> mountDiscussion(WidgetTester tester) async {
     const avatarUrl = 'https://example.invalid/discussion-author.png';
     final avatar = await tester.runAsync(() => createTestImage());
     PaintingBinding.instance.imageCache.putIfAbsent(
@@ -36,10 +44,10 @@ void main() {
       () =>
           OneFrameImageStreamCompleter(Future.value(ImageInfo(image: avatar!))),
     );
-    final recorder = _Recorder();
-    final reload = Completer<QueryResult>();
-    final result = Completer<QueryResult>();
-    final discussion = _Response({
+    recorder = _Recorder();
+    reload = Completer<QueryResult>();
+    result = Completer<QueryResult>();
+    discussion = _Response({
       'repository': {
         'discussion': {
           'id': 'D1',
@@ -52,8 +60,8 @@ void main() {
         },
       },
     });
-    var reads = 0;
-    final requests = <String>[];
+    reads = 0;
+    requests = <String>[];
     await tester.pumpWidget(
       ProviderScope(
         overrides: [appPulseStateProvider.overrideWith(() => recorder)],
@@ -76,6 +84,46 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('讨论回复校验和取消静音，请求失败只轻摇弹窗确认按钮并保留草稿', (tester) async {
+    await mountDiscussion(tester);
+    await tester.tap(find.widgetWithText(TextButton, 'Reply'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ok'));
+    await tester.pumpAndSettle();
+    expect(requests, isEmpty);
+    expect(recorder.sounds, isEmpty);
+
+    await tester.enterText(find.byType(TextField), 'draft');
+    await tester.tap(find.text('ok'));
+    await tester.pump();
+    expect(requests, ['D1/draft']);
+    expect(recorder.sounds, isEmpty);
+    result.complete(_Response({}, exception: OperationException()));
+    await tester.pump();
+    await tester.pump(PulseCue.failure.duration ~/ 10);
+    final pulse = find.ancestor(
+      of: find.text('ok'),
+      matching: find.byType(GSYPulse),
+    );
+    final motion = find
+        .descendant(of: pulse, matching: find.byType(Transform))
+        .first;
+    expect(tester.widget<Transform>(motion).transform.entry(0, 3), lessThan(0));
+    expect(recorder.sounds, [PulseCue.failure]);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Transform>(motion).transform.isIdentity(), isTrue);
+    expect(find.text('draft'), findsOneWidget);
+    await tester.tap(find.text('cancel'));
+    await tester.pumpAndSettle();
+    expect(reads, 1);
+    expect(requests, ['D1/draft']);
+    expect(recorder.sounds, [PulseCue.failure]);
+  });
+
+  testWidgets('讨论还有下一页时，回复成功后重拉保留确认勾并禁用重复提交', (tester) async {
+    await mountDiscussion(tester);
     final reply = find.widgetWithText(TextButton, 'Reply');
     final pulse = find.ancestor(of: reply, matching: find.byType(GSYPulse));
     final state = tester.state<GSYPulseState>(pulse);

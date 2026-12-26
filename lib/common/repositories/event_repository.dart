@@ -8,8 +8,8 @@ import 'package:gsy_github_app_flutter/common/net/address.dart';
 import 'package:gsy_github_app_flutter/common/net/api.dart';
 
 class EventRepository {
-  static getEventReceived(String? userName,
-      {page = 1, bool needDb = false}) async {
+  static Future<DataResult?> getEventReceived(String? userName,
+      {int page = 1, bool needDb = false}) async {
     if (userName == null) {
       return null;
     }
@@ -23,9 +23,8 @@ class EventRepository {
       if (res != null && res.result) {
         List<Event> list = [];
         var data = res.data;
-        if (data == null || data.length == 0) {
-          return null;
-        }
+        // 8.2.5：空动态列表也是一次成功刷新，不能误报操作失败。
+        if (data is! List) return DataResult(null, false);
         if (needDb) {
           await provider.insert(json.encode(data));
         }

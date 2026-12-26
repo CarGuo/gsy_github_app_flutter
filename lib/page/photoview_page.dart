@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:gsy_github_app_flutter/common/style/gsy_style.dart';
+import 'package:gsy_github_app_flutter/page/photo_download.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_common_option_widget.dart';
 import 'package:gsy_github_app_flutter/widget/gsy_title_bar.dart';
 import 'package:photo_view/photo_view.dart';
@@ -41,24 +42,9 @@ class PhotoViewPage extends StatelessWidget {
       showOptions = true;
     }
     return Scaffold(
-        floatingActionButton: FloatingActionButton(
-          child: const Icon(Icons.file_download),
-          onPressed: () {
-            /* CommonUtils.saveImage(url).then((res) {
-              if (res != null) {
-                Fluttertoast.showToast(msg: res);
-                if (Platform.isAndroid) {
-                  const updateAlbum = const MethodChannel(
-                      'com.shuyu.gsygithub.gsygithubflutter/UpdateAlbumPlugin');
-                  updateAlbum.invokeMethod('updateAlbum', {
-                    'path': res,
-                    'name': CommonUtils.splitFileNameByPath(res)
-                  });
-                }
-              }
-            });*/
-          },
-        ),
+        floatingActionButton: url == null || url.isEmpty
+            ? null
+            : PhotoDownloadButton(url: url),
         appBar: AppBar(
           title: GSYTitleBar("",
               rightWidget: showOptions

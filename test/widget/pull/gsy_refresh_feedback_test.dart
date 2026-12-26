@@ -30,7 +30,7 @@ class _PullHarness(final WidgetTester tester) {
   final requests = <Completer<void>>[];
   final indicator = find.byType(GSYRivePullAnimation);
 
-  Future<void> mount() async {
+  Future<void> mount({Future<PulseCue> Function()? manual}) async {
     addTearDown(scroll.dispose);
     addTearDown(control.dispose);
     await tester.pumpWidget(
@@ -54,6 +54,7 @@ class _PullHarness(final WidgetTester tester) {
               null,
               scrollController: scroll,
               userIos: true,
+              onManualRefresh: manual,
             ),
           ),
         ),
@@ -163,6 +164,102 @@ void main() {
     await h.setPulse(true);
     await h.finishRefresh();
     expect(h.recorder.cues, isEmpty);
+  });
+
+  for (final cue in [
+    PulseCue.newActivity,
+    PulseCue.refresh,
+    PulseCue.failure,
+  ]) {
+    testWidgets('动态页等待结果，只播放一次 ${cue.name}，自动刷新静音', (tester) async {
+      final h = _PullHarness(tester);
+      final reply = Completer<PulseCue>();
+      var calls = 0;
+      await h.mount(
+        manual: () {
+          calls++;
+          return reply.future;
+        },
+      );
+      final drag = await h.pullPastTrigger();
+      await drag.up();
+      await h.waitForRefresh();
+      expect(calls, 1);
+      expect(h.requests, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(h.recorder.cues, [PulseCue.armed]);
+      reply.complete(cue);
+      await tester.pump();
+      await tester.pump(cue.duration ~/ 2);
+      expect(h.recorder.cues, [PulseCue.armed, cue]);
+      final row = find.ancestor(
+        of: find.text('0'),
+        matching: find.byType(GSYPulse),
+      );
+      final transform = tester.widget<Transform>(
+        find.descendant(of: row, matching: find.byType(Transform)).first,
+      );
+      if (cue == PulseCue.newActivity) {
+        expect(transform.transform.getTranslation().y, lessThan(0));
+      } else if (cue == PulseCue.failure) {
+        expect(transform.transform.getTranslation().x, isNot(0));
+      }
+      await tester.pumpAndSettle();
+      await h.simulatePull();
+      await h.finishRefresh();
+      expect(calls, 1);
+      expect(h.recorder.cues.where((c) => c.hasAudio), [cue]);
+    });
+  }
+
+  testWidgets('手指越线后立即切走，即使刷新回调尚未开始也不能补播', (tester) async {
+    final h = _PullHarness(tester);
+    final reply = Completer<PulseCue>();
+    await h.mount(manual: () => reply.future);
+    final drag = await h.pullPastTrigger();
+    await drag.up();
+    expect(h.control.isLoading, isFalse);
+    h.control.cancelRefreshFeedback();
+    await h.waitForRefresh();
+    reply.complete(PulseCue.newActivity);
+    await tester.pumpAndSettle();
+    expect(h.recorder.cues.where((c) => c.hasAudio), isEmpty);
+  });
+
+  testWidgets('保活页切走后不补播上次动态，下次手动刷新仍正常反馈', (tester) async {
+    final h = _PullHarness(tester);
+    var reply = Completer<PulseCue>();
+    await h.mount(manual: () => reply.future);
+    for (final leave in [true, false]) {
+      reply = Completer<PulseCue>();
+      final drag = await h.pullPastTrigger();
+      await drag.up();
+      await h.waitForRefresh();
+      if (leave) h.control.cancelRefreshFeedback();
+      reply.complete(PulseCue.newActivity);
+      await tester.pumpAndSettle();
+      expect(
+        h.recorder.cues.where((c) => c.hasAudio),
+        leave ? isEmpty : [PulseCue.newActivity],
+      );
+    }
+  });
+
+  testWidgets('结果返回前开关变化不会补播，关闭开关也不会漏出声音', (tester) async {
+    final h = _PullHarness(tester);
+    var reply = Completer<PulseCue>();
+    await h.mount(manual: () => reply.future);
+    for (final enable in [false, true]) {
+      await h.setPulse(enable);
+      reply = Completer<PulseCue>();
+      final drag = await h.pullPastTrigger();
+      await drag.up();
+      await h.waitForRefresh();
+      await h.setPulse(!enable);
+      reply.complete(PulseCue.newActivity);
+      await tester.pumpAndSettle();
+    }
+    expect(h.recorder.cues.where((c) => c.hasAudio), isEmpty);
   });
 
   testWidgets('短拖松开后不刷新也不播放反馈', (tester) async {

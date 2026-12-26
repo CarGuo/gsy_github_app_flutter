@@ -1404,18 +1404,24 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
       return;
     }
     String content = '';
+    final submit = GlobalKey<GSYPulseState>();
     CommonUtils.showEditDialog(
       context,
       context.l10n.discussion_reply,
       null,
       (v) => content = v,
-      () => _submitReply(discussionId, content),
+      () => _submitReply(discussionId, content, submit),
+      submitPulseKey: submit,
       needTitle: false,
       hintText: context.l10n.discussion_reply_hint,
     );
   }
 
-  Future<void> _submitReply(String discussionId, String content) async {
+  Future<void> _submitReply(
+    String discussionId,
+    String content,
+    GlobalKey<GSYPulseState> submit,
+  ) async {
     if (content.trim().isEmpty) {
       _showSnack(context.l10n.issue_edit_issue_content_not_be_null);
       return;
@@ -1445,6 +1451,7 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
             'repo=${widget.reposName} number=${widget.number}: '
             '${res?.exception}');
         rootNav.pop(); // 只关 loading；edit dialog 留在嵌套 navigator 上，保留用户输入可改完重试
+        submit.currentState?.play(PulseCue.failure);
         _showSnack(context.l10n.discussion_reply_failed);
         return;
       }
@@ -1506,6 +1513,7 @@ class _DiscussionDetailPageState extends State<DiscussionDetailPage> {
           e,
           s);
       rootNav.pop(); // 关 loading，保留 edit dialog
+      submit.currentState?.play(PulseCue.failure);
       _showSnack(context.l10n.discussion_reply_failed);
     }
   }

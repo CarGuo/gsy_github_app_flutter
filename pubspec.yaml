@@ -1,7 +1,7 @@
 name: gsy_github_app_flutter
 description: Github Application
 publish_to: none
-version: 8.2.4+77
+version: 8.2.5+78
 
 environment:
   sdk: '>=3.14.0 <4.0.0'
@@ -31,6 +31,9 @@ dependencies:
   cupertino_icons: ^1.0.9
   fluttertoast: 10.0.3
   share_plus: 13.3.1
+  file_picker: 13.1.0
+  mime: 2.1.0
+  xml: 7.0.1
   flutter_spinkit: 5.2.2
   sqflite: 2.4.7
   pub_semver: 2.2.1
@@ -181,6 +184,10 @@ flutter:
     - static/audio/refresh.wav
     - static/audio/star.wav
     - static/audio/send.wav
+    - static/audio/allRead.wav
+    - static/audio/download.wav
+    - static/audio/failure.wav
+    - static/audio/newActivity.wav
 
   fonts:
     - family: wxcIconFont

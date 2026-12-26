@@ -297,6 +297,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
     // 复用 issue 的 dialog；hintText 走 discussion 语义
     String title = '';
     String body = '';
+    final submit = GlobalKey<GSYPulseState>();
     // 2026-10 FPR-117: the form owns its temporary controllers through unmount;
     // a showDialog result completes before the reverse transition has finished.
     // dialogTitle 里带上 category 名，让用户明确"在哪个分类下发"
@@ -310,11 +311,13 @@ class DiscussionListPageState extends State<DiscussionListPage>
       (v) => body = v,
       () => _submitCreateDiscussion(
         feedback: feedback,
+        submit: submit,
         repositoryId: repositoryId,
         categoryId: categoryId,
         title: title,
         body: body,
       ),
+      submitPulseKey: submit,
       needTitle: true,
       hintText: context.l10n.discussion_body_tip,
     );
@@ -453,6 +456,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
   /// - 失败：只 pop loading（保留 dialog 让用户改文案 retry），toast 报错
   Future<void> _submitCreateDiscussion({
     required ValueChanged<PulseCue> feedback,
+    required GlobalKey<GSYPulseState> submit,
     required String repositoryId,
     required String categoryId,
     required String title,
@@ -493,6 +497,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
             'DiscussionListPage create error owner=$owner repo=$repo '
             'categoryId=$categoryId exception=${res?.exception}');
         rootNav.pop(); // 只关 loading；edit dialog 保留在嵌套 navigator 上让用户改完重试
+        submit.currentState?.play(PulseCue.failure);
         showToast(context.l10n.discussion_create_failed);
         return;
       }
@@ -517,6 +522,7 @@ class DiscussionListPageState extends State<DiscussionListPage>
       // 挡住整个 app。toast 只在页面还在时给（页面退出时用户看不到）。
       if (rootNav.mounted) rootNav.pop();
       if (mounted) {
+        submit.currentState?.play(PulseCue.failure);
         showToast(context.l10n.discussion_create_failed);
       }
     }

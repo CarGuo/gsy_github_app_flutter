@@ -25,6 +25,8 @@ import 'package:gsy_github_app_flutter/redux/user_redux.dart';
 import 'package:gsy_github_app_flutter/common/utils/common_utils.dart';
 import 'package:redux/redux.dart';
 
+enum MarkAllReadResult { confirmed, pending, failed }
+
 class UserRepository {
   /// 2026-12-17 #949：授权成功后复用现有 Token 登录的用户校验及失败回滚。
   static Future<DataResult> oauth(GitHubOAuthGrant grant, store) async {
@@ -370,27 +372,26 @@ class UserRepository {
   }
 
   /// 获取用户相关通知
-  static getNotifyRequest(bool all, bool participating, page) async {
+  static Future<DataResult> getNotifyRequest(
+    bool all,
+    bool participating,
+    page, {
+    HttpManager? client,
+  }) async {
     String tag = (!all && !participating) ? '?' : "&";
     String url =
         Address.getNotifation(all, participating) +
         Address.getPageParams(tag, page);
-    var res = await httpManager.netFetch(url, null, null, null);
-    if (res != null && res.result) {
-      List<Model.Notification> list = [];
-      var data = res.data;
-      if (data == null || data.length == 0) {
-        // 2026-10-25 / FPR-121: keep the Notification list contract for empty
-        // results too; NotifyPage rejects List<dynamic> and would keep old rows.
-        return DataResult(list, true);
-      }
-      for (int i = 0; i < data.length; i++) {
-        list.add(Model.Notification.fromJson(data[i]));
-      }
-      return DataResult(list, true);
-    } else {
+    final res = await (client ?? httpManager).netFetch(url, null, null, null);
+    final data = res?.data;
+    // 8.2.5：202 后只有空数组能确认未读清空，缺失或错误的响应体应保留旧列表。
+    if (res?.result != true || data is! List) {
       return DataResult(null, false);
     }
+    final list = <Model.Notification>[
+      for (final item in data) Model.Notification.fromJson(item),
+    ];
+    return DataResult(list, true);
   }
 
   /// 设置单个通知已读
@@ -463,16 +464,28 @@ class UserRepository {
     return DataResult(res?.data, res?.result ?? false);
   }
 
-  /// 设置所有通知已读
-  static setAllNotificationAsReadRequest() async {
-    String url = Address.setAllNotificationAsRead();
-    var res = await httpManager.netFetch(
-      url,
+  /// 8.2.5：GitHub 的 202 只代表已受理，205 才确认完成。
+  /// 在共享拦截器统一 2xx 状态码前，仅为本次请求记录原始状态。
+  static Future<MarkAllReadResult> setAllNotificationAsReadRequest({
+    HttpManager? client,
+  }) async {
+    int? httpStatus;
+    final res = await (client ?? httpManager).netFetch(
+      Address.setAllNotificationAsRead(),
       null,
       null,
-      Options(method: "PUT"),
+      Options(
+        method: 'PUT',
+        validateStatus: (status) {
+          httpStatus = status;
+          return status != null && status >= 200 && status < 300;
+        },
+      ),
     );
-    return DataResult(res!.data, res.result);
+    if (res?.result != true) return MarkAllReadResult.failed;
+    return httpStatus == 205
+        ? MarkAllReadResult.confirmed
+        : MarkAllReadResult.pending;
   }
 
   /// 检查用户关注状态
